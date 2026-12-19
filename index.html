@@ -661,12 +661,6 @@ body:not(.land) #betsw{display:none}
 body.land.dock #sheet:not([hidden]){transform:scale(var(--sz,1));transform-origin:top right;height:calc((100vh - var(--hudh,92px)) / var(--sz,1));bottom:auto}
 body:not(.land) #sheet .trackcv{max-width:max(105px, min(300px, calc((66dvh - 362px) * 1.58)))}
 @media (max-height:780px){body:not(.land) #sheet .hrows .hrow{min-height:0;padding-top:5px;padding-bottom:5px}body:not(.land) #sheet .hrows{gap:4px;margin-top:4px}}
-.elevj{margin:12px 0 4px}
-.elevj small{display:block;color:#c9b08a;font-size:14px;margin-bottom:4px}
-.elevj>div{display:flex;flex-wrap:wrap;gap:6px}
-.elevj button{flex:1 1 140px;font-size:15px;padding:8px 6px}
-.elevj button.dn{background:#3a2a20;color:#e8d8b8}
-.elevj button.upr{background:#2a4a3a;color:#dcf8e0}
 </style>
 </head>
 <body>
@@ -8492,7 +8486,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.62.0';
+const GAMBA_VERSION = '0.63.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -8816,7 +8810,7 @@ function guideOn() { const n = S && S.runNo != null ? S.runNo : runsBase(); retu
 /* ---------- the bet budget: security sweeps every floor for Jeremiah ----------
    Jeremiah is contraband: a keychain that tilts the odds. Every floor gives you a set number of bets before security
    sweeps the floor with a scanner. Hit the goal by then and you're rushed into the elevator. Miss it and they find him. */
-// one budget for the whole tower: farm a floor that suits you, or save your bets for the climb. Slots come in rolls: one bet buys 10 pulls.
+// one budget for the whole tower: the elevator only goes up, so spend early or save your bets for the climb. Slots come in rolls: one bet buys 10 pulls.
 let TOWER = 150, BUDGET = 0;
 const budFor = () => BUDGET || TOWER;
 const ROLL = 10;
@@ -8872,7 +8866,6 @@ function sweepFloor() {
     // out of bets with the goal in hand: the only way out is to cash out here
     jtoast('Security is sweeping the tower. Cash out now, before they find me.', 'bad'); sfx('door'); S.swept = 1; floorCleared();
     const up = $('up'); if (up) { up.disabled = true; up.title = 'Out of bets'; }
-    document.querySelectorAll('#modal [data-jump]').forEach(b => { b.disabled = true; });
     return;
   }
   endRun('caught');
@@ -9083,34 +9076,11 @@ function sheetZoom(force) {
 FLOORS[0].goal = 300;
 /* ---------- loadout points are gone: once, switch back on everything the old budget had switched off ---------- */
 if (!META.v3) { META.v3 = true; META.off = []; try { saveMeta(); } catch (_) {} }
-/* ---------- the elevator goes both ways, but only once you've earned it ----------
-   Once you ride up you're committed: the only ways off a floor are its goal, going broke or getting caught.
-   Hold the goal and the elevator takes you up to a new floor, back down to any floor below, or back up to anywhere
-   you've been. Each floor's mod pick, timed challenge and elevator bonus spin only happen the first time. */
-function jumpTo(nf) {
-  if (!S || nf === FLOOR) return;
-  audioInit(); sfx('door'); const m = $('modal'); m.hidden = true; phase = 'play';
-  S.floor = nf; S.susp = 0; S.cheats = 0; S.px = S.py = null; S.objQ = null; S.obj = null;
-  enterFloor(nf); nextObj(); lastObj = ''; hud(); showTitle(false);
-}
-function jumpHTML() {
-  const top = Math.max(S.top || 0, FLOOR), out = [];
-  for (let f = 0; f <= top; f++) if (f !== FLOOR) out.push(`<button data-jump="${f}" class="${f < FLOOR ? 'dn' : 'upr'}">${f < FLOOR ? '▼' : '▲'} ${f + 1} · ${esc(FLOORS[f].short)}</button>`);
-  return out.length ? `<div class="elevj"><small>Elevator: floors you've reached</small><div>${out.join('')}</div></div>` : '';
-}
-function wireJumps(root) { root.querySelectorAll('[data-jump]').forEach(b => { b.onclick = () => { if (!b.disabled) jumpTo(+b.dataset.jump); }; }); }
+/* ---------- the elevator only goes up ----------
+   Once you ride up you're committed: the only ways off a floor are its goal (then up), going broke or getting caught.
+   (v0.63.0 removed the floor-jump buttons that used to let you ride back down once you held the goal.) */
 {
-  const _enterFloorAL = enterFloor;
-  enterFloor = function (f) { if (S) S.top = Math.max(S.top || 0, f); return _enterFloorAL.apply(this, arguments); };
-  // with the goal: the usual cleared screen, plus the floors you can go back to
-  const _floorClearedAL = floorCleared;
-  floorCleared = function () {
-    const r = _floorClearedAL.apply(this, arguments);
-    const m = $('modal'), box = m.querySelector('.box'), elev = box && box.querySelector('.elev');
-    if (box && !box.querySelector('.elevj') && !S.swept) { const h = jumpHTML(); if (h) { (elev || box.lastElementChild).insertAdjacentHTML('afterend', h); wireJumps(box); } }
-    return r;
-  };
-  // each floor's timed challenge happens once a run
+  // each floor's timed challenge happens once a run (a hot reload can re-enter a floor)
   const _chalStartAL = chalStart;
   chalStart = function () { S.chalDone = S.chalDone || {}; if (S.chalDone[FLOOR]) { S.chalF = FLOOR; return; } S.chalDone[FLOOR] = 1; return _chalStartAL.apply(this, arguments); };
 }
