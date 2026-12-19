@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.63.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.64.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -3714,7 +3714,7 @@ function shopHTML() {
   <p class="say">${hot ? '"Get away from me. They\'re watching you, and anything I sell you now, they\'ll find."' : `"Psst. The camera doesn't reach this corner. ${S.pending.length ? 'Got some new stuff in, just for you.' : 'This is what I got tonight.'}"`}</p>
   ${S.susp >= 30 && !hot ? '<p class="warnline">Careful. If suspicion reaches half while you carry a cheat, security comes to search you. You\'ll have a few seconds to get clean.</p>' : ''}
   ${hot ? '' : shelf.map(row).join('') || '<p class="say">"Nothing for you on this floor. Switch some things on at the unlock wall."</p>'}
-  <p class="note">He carries 3 things per floor, picked at random from the items you've switched on at the unlock wall. Finish the goal at the top of the screen to unlock more. Every cheat raises suspicion, and it's much worse with the camera on you or a suit standing close.</p>`;
+  <p class="note">He carries 3 things per floor, picked at random from the items you've switched on at the unlock wall. Finish the goal at the top of the screen to unlock more. Every cheat raises suspicion, and it's much worse with the camera on you or a suit standing close. Bold wins draw an eye too.</p>`;
 }
 function updateCamStatus() {
   const el = $('camst'); if (!el) return; const t = mode === 'bag' ? player : TABLES[mode]; if (!t) return;
@@ -5001,7 +5001,7 @@ roundFx = function (d) {
   let extra = 0; const why = [];
   if (S.streak >= comboMin()) { extra += net * (comboMult() - 1); why.push('Combo'); }
   if (S.ev && S.ev.k === 'hot' && mode === S.ev.tbl) { extra += net * .25; why.push('Hot table'); }
-  if (net >= Math.max(1, S.chips - net) * .25) { extra += net * .2; why.push('Bold'); if (!S.boldTold) { S.boldTold = 1; setTimeout(() => jtoast('Bold bet. Any win worth a quarter of your chips pays 20% extra. Go big.', 'good'), 900); } }
+  if (net >= Math.max(1, S.chips - net) * .25) { extra += net * .2; why.push('Bold'); { const h = boldHeat(net, S.chips - net); addSusp(h, `Bold win. The floor manager takes note. +${h} suspicion`); } if (!S.boldTold) { S.boldTold = 1; setTimeout(() => jtoast('Bold bet. Any win worth a quarter of your chips pays 20% extra. The floor manager notices, though: the bolder the bet, the more suspicion.', 'good'), 900); } }
   extra = Math.round(extra);
   if (extra >= 1) S.chips += extra;
   if (S.streak === 3) sfx('heater', 3);
@@ -8487,7 +8487,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.63.0';
+const GAMBA_VERSION = '0.64.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9084,6 +9084,41 @@ if (!META.v3) { META.v3 = true; META.off = []; try { saveMeta(); } catch (_) {} 
   // each floor's timed challenge happens once a run (a hot reload can re-enter a floor)
   const _chalStartAL = chalStart;
   chalStart = function () { S.chalDone = S.chalDone || {}; if (S.chalDone[FLOOR]) { S.chalF = FLOOR; return; } S.chalDone[FLOOR] = 1; return _chalStartAL.apply(this, arguments); };
+}
+
+/* ---------- bold wins draw heat: security can tail an honest player too ----------
+   Before v0.64.0 a player who never cheated almost never passed 10% suspicion, so security never followed them.
+   Every Bold win (a win worth a quarter of your chips) now adds 5 to 20 suspicion: the bolder the bet, the more.
+   At half suspicion two guards tail you; at 100% they walk you out, cheats or not. Tips and drinks cool you off.
+   The 45% fair-play cap (PASSCAP) still covers luck: Big wins, events, side jobs. A Bold win is a bet you chose, so it isn't capped. */
+function boldHeat(net, prior) { return Math.min(12, Math.max(3, Math.round(12 * net / Math.max(1, prior)))); }
+{
+  const _ugAM = updateGuards;
+  updateGuards = function () {
+    const r = _ugAM.apply(this, arguments);
+    if (S && phase === 'play' && !S.tailTold && S.susp >= (S.items.lanyard > 0 ? 65 : 50) && S.susp < 100 && !carrying()) {
+      S.tailTold = 1;
+      jtoast("Security's on your tail. You're clean, so there's nothing to find, but at 100% they walk you out anyway. Tip a dealer or grab a drink to cool off.", 'bad');
+    }
+    return r;
+  };
+}
+{
+  // one big payout draws one look: its Big win and Bold win heat don't stack, the larger counts
+  const _asAM = addSusp;
+  addSusp = function (n, why) {
+    if (S && n > 0 && typeof why === 'string' && /^(Big|Bold) win/.test(why)) {
+      const k = S.winLook && S.winLook.t === time ? S.winLook : (S.winLook = { t: time, h: 0 }), prev = k.h;
+      const add = Math.max(0, n - prev);
+      if (!add) return;
+      if (add !== n) why = why.replace(/\+\d+ suspicion/, `+${add} suspicion`);
+      k.h = Math.max(prev, n);
+      const before = S.susp, r = _asAM.call(this, add, why);
+      if (S.susp <= before) k.h = prev; // capped at 45% (a Big win): it drew no look, so it doesn't count
+      return r;
+    }
+    return _asAM.call(this, n, why);
+  };
 }
 
 /* ---------- boot ---------- */
