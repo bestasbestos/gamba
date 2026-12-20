@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.67.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.68.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -662,6 +662,9 @@ body:not(.land) #betsw{display:none}
 body.land.dock #sheet:not([hidden]){transform:scale(var(--sz,1));transform-origin:top right;height:calc((100vh - var(--hudh,92px)) / var(--sz,1));bottom:auto}
 body:not(.land) #sheet .trackcv{max-width:max(105px, min(300px, calc((66dvh - 362px) * 1.58)))}
 @media (max-height:780px){body:not(.land) #sheet .hrows .hrow{min-height:0;padding-top:5px;padding-bottom:5px}body:not(.land) #sheet .hrows{gap:4px;margin-top:4px}}
+.sus .bar::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px;pointer-events:none;z-index:2;opacity:.6;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#d8c09a calc(10% - 1px) 10%) top/100% 2px no-repeat,
+             repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#d8c09a calc(10% - 1px) 10%) bottom/100% 2px no-repeat}
 </style>
 </head>
 <body>
@@ -8492,7 +8495,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.67.0';
+const GAMBA_VERSION = '0.68.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
