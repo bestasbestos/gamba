@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.75.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.76.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -709,6 +709,10 @@ body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
 .jxbox button[data-jx]{width:100%;margin-top:6px}
 .cutp{margin:2px 0 6px;color:#ffb08a}
 .cutp b{color:#ff8a6a}
+#help .pz{display:inline-block;width:14px;height:16px;vertical-align:middle;border-left:5px solid currentColor;border-right:5px solid currentColor;box-sizing:border-box}
+.pausebox{text-align:center}
+.pausebox .psub{color:#c9b08a;line-height:1.45;margin:4px 0 14px}
+.pausebox button{display:block;width:100%;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -8543,7 +8547,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.75.0';
+const GAMBA_VERSION = '0.76.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9490,7 +9494,7 @@ function jxClose() { const el = document.getElementById('jxpanel'); if (el) el.h
   // a true pause while the panel is open: no clock, no camera, no timers. The last frame stays on screen under it
   const _loopAR = loop;
   loop = function (now) {
-    if (phase === 'jx') { lastT = now; requestAnimationFrame(loop); return; }
+    if (phase === 'jx' || phase === 'paused') { lastT = now; requestAnimationFrame(loop); return; }
     return _loopAR.apply(this, arguments);
   };
 }
@@ -9616,6 +9620,39 @@ function barNow() {
   return `<p class="drnow">Drinking: ${list}. <b>+${luckTotal()}% luck</b> in all.</p>` +
     (S.cutF === FLOOR ? '' : `<p class="note cutp">Stack another and there's a <b>${pc}%</b> chance ${BARS[FLOOR].who} cuts you off for this floor.</p>`);
 }
+
+/* ---------- the pause menu: the old ? button pauses the game, with help and Save & return to start ----------
+   Escape, H/F1 and a controller's Start open it too (they press this button). While it's up nothing moves: no clock,
+   no camera, no guards, no timers. */
+{
+  const hb = $('help');
+  if (hb) { hb.innerHTML = '<i class="pz"></i>'; hb.setAttribute('aria-label', 'Pause'); hb.title = 'Pause'; }
+}
+function openPause() {
+  if (!S || phase !== 'play') return;
+  phase = 'paused'; sfx('click');
+  const qc = $('qcard'); if (qc) qc.classList.remove('go');   // the floor's title card, if it's still up
+  const m = $('modal');
+  m.innerHTML = `<div class="box pausebox"><div class="zig"></div><h1>Paused</h1>
+    <p class="psub">Floor ${FLOOR + 1} · ${FL().name}<br>${n0(S.chips)} chips of ${n0(GOAL)} · ${Math.round(S.susp)}% suspicion · ${betsLeft()} bets left</p>
+    <button class="pri" id="presume">Resume</button>
+    <button id="phelp">How to play</button>
+    <button class="sec" id="psave">Save &amp; return to start</button></div>`;
+  m.hidden = false;
+  $('presume').onclick = () => { m.hidden = true; phase = 'play'; sfx('click'); };
+  $('phelp').onclick = () => {   // the coach labels, still paused; tap to come back here
+    m.hidden = true; coach(); phase = 'paused';
+    const o = $('qcoach'); if (o) o.onclick = () => { o.remove(); phase = 'play'; openPause(); };
+  };
+  $('psave').onclick = () => {
+    audioInit(); sfx('click');
+    if (mode) { phase = 'play'; closeGame(); if (mode) { phase = 'paused'; return toast('Finish the hand first, then save.'); } phase = 'paused'; }
+    S.started = true; saveRun(); saveMeta();
+    m.hidden = true; showTitleScreen(true);
+    setTimeout(() => toast('Run saved. Continue picks up right here.', 'good'), 300);
+  };
+}
+$('help').onclick = () => { if (phase === 'play') openPause(); else if (phase === 'paused' && !$('qcoach')) { $('modal').hidden = true; phase = 'play'; } };
 
 /* ---------- boot ---------- */
 function start(saved) {
