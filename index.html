@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.77.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.78.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -8170,8 +8170,9 @@ const FLR = [
       if (m) { theremin(m[0] - (pb >= 8 ? 0 : 12), t, m[1] * E * .98, .11); thereSaw(m[0] - (pb >= 8 ? 0 : 12), t, m[1] * E * .95, .018); }
       if (pb >= 8 && e % 4 === 3) blip(96, t, .012);
     } },
-  { // The Black Doubloon: a rolling sea shanty, tin whistle and mandolin over a bouncing bass. On a streak, a fiddle and whistle jig
-    name: 'The Black Doubloon', sub: 'A sea shanty: tin whistle, mandolin and a ship\'s drum. Fiddle jig on a streak', gain: 1.0,
+  { // The Black Doubloon: a rolling sea shanty, tin whistle, mandolin and squeezebox over a bouncing bass, the ship's bell and the crew.
+    // On a streak: pirate metal. A polka-thrash beat, chugging guitars, squeezebox and fiddle on the tune, the crew shouting
+    name: 'The Black Doubloon', sub: 'A sea shanty: tin whistle, mandolin, squeezebox and the crew. Pirate metal on a streak', gain: 1.0,
     lo(t, e, pb, lv, E) {
       const ch = TCH[pb % 8], m = MEL[pb][e], up = [...ch.v.slice(0, 3), ch.t[0], ch.t[1]].sort((x, y) => x - y);
       // the lilt: a frame drum on the dotted beat, a stomp on the one
@@ -8185,19 +8186,25 @@ const FLR = [
       // the tune: a tin whistle, then the mandolin takes it, tremolo on the long notes
       if (m && pb < 8) recorder(m[0], t, m[1] * E * .93, 0.119);
       if (m && pb >= 8) { for (let k = 0; k < m[1]; k++) pluck('lute', m[0] - 12, t + k * E, k ? .21 : .42, { rv: .2 }); recorder(m[0] + 12, t, m[1] * E * .9, lv ? .042 : 0); }
+      // the squeezebox pumps the off-beats, the ship's bell rings in every phrase, and the crew calls out at the end of every other one
+      if (e === 2 || e === 6 || e === 10 || e === 14) ch.t.slice(0, 3).forEach(n => accord(n, t, E * 1.3, pb >= 8 ? .022 : .016));
+      if (e === 0 && pb % 4 === 0) { bell(84, t, .045); bell(84, t + E * 2, .032); }
+      if (pb % 8 === 7 && e === 8) shout(t, 'e', .07); if (pb % 8 === 7 && e === 12) shout(t, 'o', .085);
     },
-    hi(t, e, pb, E) {
-      hiBase(t, e, pb, E, { kit: 'pow', noLead: 1, noArp: 1 });
-      const ch = TCH[pb % 8], m = MEL[pb][e], up = [...ch.v.slice(0, 3), ch.t[0], ch.t[1]].sort((x, y) => x - y);
-      if (e === 0) dbass(ch.r, t, .38, E * 3.5); if (e === 8) dbass(ch.r + 7, t, .34, E * 3.5);
-      if (e % 4 === 2) mstrum(up, t, .16);
-      if (e % 2 === 0) tabor(t, e % 4 === 0 ? .07 : .04);
-      if (e === 4 || e === 12) clap(t, .05);
-      // the fiddle plays the tune with the whistle on top of it: long notes bowed again on the beat, same note, no scribbling
-      if (m) { const n = m[0] - (pb >= 8 ? 0 : 12), bows = m[1] >= 4 ? Math.floor(m[1] / 2) : 1, d = m[1] >= 4 ? 2 : m[1];
-        for (let k = 0; k < bows; k++) fiddle(n, t + k * 2 * E, d * E * .92, k ? .05 : .065);
-        recorder(n + 12, t, m[1] * E * .93, .05);
-        if (pb >= 8) fiddle(third(n), t + .005, m[1] * E * .9, .03); }
+    hi(t, e, pb, E) {   // pirate metal
+      const ch = TCH[pb % 8], m = MEL[pb][e];
+      // the polka-thrash beat: kick on the beat, snare on the and, a double-kick run into every new phrase
+      if (e % 4 === 0) kick(t, .64, { f0: 130, len: .2 }); if (e % 4 === 2) snareHi(t, .22);
+      if (pb % 4 === 3 && e >= 8 && e % 4 !== 0) kick(t, .42, { f0: 120, len: .14 });
+      hat(t, e % 2 ? .012 : .026); if (e === 0 && pb % 4 === 0) crash(t, .08); if (pb % 4 === 3 && e === 14) crash(t, .05);
+      // the guitars: big power chords on the one and the and-of-two, palm-muted chugs on the rest of the eighths
+      if (e === 0 || e === 6) gtr(ch.r + 12, t, E * (e ? 2 : 3.5), .095); else if (e % 2 === 0) gtr(ch.r + 12, t, E * .8, .055, { mute: 1 });
+      if (e % 4 === 0) dbass(ch.r, t, .5, E * 1.8);
+      // the tune: squeezebox and fiddle in unison, the second half an octave up with the fiddle on a harmony
+      if (m) { const n = m[0] - (pb >= 8 ? 0 : 12); accord(n, t, m[1] * E * .92, .075); fiddle(n, t, m[1] * E * .92, .045);
+        if (pb >= 8) fiddle(third(n), t + .005, m[1] * E * .9, .028); }
+      // the crew: HEY! on the big beats
+      if ((pb % 4 === 1 && e === 12) || (pb % 4 === 3 && e === 4)) shout(t, 'e', .11);
     } },
   { // The Hidden Lotus: koto, shamisen, shakuhachi and taiko, then an electric guitar when it heats up
     name: 'The Hidden Lotus', sub: 'Koto, shamisen, shakuhachi and taiko. Electric guitar on a streak', gain: 1.0,
@@ -8564,7 +8571,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.77.0';
+const GAMBA_VERSION = '0.78.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
