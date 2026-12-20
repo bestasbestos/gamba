@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.76.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.77.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -7933,6 +7933,15 @@ function cajon(t, v, slap) {
 }
 function castanets(t, v, n, gap) { for (let k = 0; k < n; k++) { nz(t + k * gap, .012, v, 'highpass', 3200, .8); nz(t + k * gap + .007, .01, v * .7, 'highpass', 4200, .8); } }
 function rasg(ns, t, v) { const sc = 2.2 / ns.length; for (let k = 0; k < 4; k++) ns.forEach((n, i) => pluck('nylon', n + (n < 55 ? 12 : 0), t + k * .022 + i * .004, v * sc * (.35 + k * .15), { rv: .15, dur: .3 })); }
+// a full rasgueado: the fingers flick out one after another, down and back up, for a beat or more ("brrrrap")
+function rasgRoll(ns, t, dur, v) {
+  const n = Math.max(4, Math.round(dur / .05)), sc = 2 / ns.length;
+  for (let k = 0; k < n; k++) {
+    const up = k % 2 === 1, L = up ? [...ns].reverse() : ns, acc = k === n - 1 ? 1.35 : k % 4 === 0 ? 1 : .7;
+    L.forEach((x, i) => pluck('nylon', x + (x < 55 ? 12 : 0), t + k * dur / n + i * .0035, v * sc * acc * (up ? .8 : 1) * (.85 + .15 * Math.random()), { rv: .16, dur: .22 }));
+    nz(t + k * dur / n, .012, v * .12 * acc, 'highpass', 3800, .7);
+  }
+}
 function golpe(ns, t, v) { ns.forEach((n, i) => pluck('nylon', n + (n < 55 ? 12 : 0), t + i * .003, v * .5, { dur: .05 })); nz(t, .04, v * .6, 'bandpass', 900, 1.2); }
 /* ---------- the tavern band: recorder, viol, tabor and a set of bagpipes ---------- */
 function recorder(m, t, d, v) {
@@ -8110,7 +8119,15 @@ const FLR = [
       // the thumb walks the bass, the fingers roll the chord
       if (e === 0) pluck('nylon', ch.r + 12, t, .42); if (e === 6 || e === 8) pluck('nylon', ch.r + 19, t, .26);
       if (e % 2 === 0 && e !== 0 && e !== 8 && !m) pluck('nylon', up[(e >> 1) % up.length] + 12, t, .14, { rv: .2 });
-      if (e === 0 && pb % 4 === 0) rasg(up, t, .16);
+      // the strummer: a rolled rasgueado on the one, light strums on the 3-3-2, a tap on the backbeat,
+      // and a full rasgueado with castanets rolling into every new phrase
+      if (pb % 4 === 3 && e === 12) { rasgRoll(up, t, E * 4, .085); castanets(t + E * 2, .04, 3, E / 2); }
+      else if (!(pb % 4 === 3 && e > 12)) {
+        if (e === 0) rasg(up, t, pb % 4 === 0 ? .15 : .1);
+        else if (e === 6 || e === 10) vstrum(up, t, m ? .035 : .055, false);
+        else if (e === 14 && lv) vstrum(up, t, .045, true);
+        else if (e === 4 || e === 12) golpe(up, t, .05);
+      }
       // the tune on guitar: tremolo on the long notes, the way flamenco players hold a note
       if (m) { const n = m[0] - 12; pluck('nylon', n, t, .38, { rv: .22 }); if (m[1] >= 3) for (let k = 1; k < m[1] * 2; k++) pluck('nylon', n, t + k * E / 2, .12 + (k % 2) * .03, { rv: .2 }); }
       if (m && pb >= 8) pluck('nylon', third(m[0] - 12), t + .012, .22, { rv: .22 });
@@ -8126,7 +8143,7 @@ const FLR = [
       if (m) { const n = m[0] - (pb >= 8 ? 0 : 12); pluck('nylon', n, t, .45, { rv: .2 }); if (m[1] >= 3) for (let k = 1; k < m[1]; k++) pluck('nylon', n, t + k * E, .16, { rv: .18 });
         if (pb >= 8) pluck('nylon', third(n), t + .01, .25, { rv: .2 }); }
       if (pb % 4 === 3 && e >= 12 && !m) { const nx = MEL[(pb + 1) % 16][0]; if (nx) pluck('nylon', nx[0] - (pb >= 7 ? 0 : 12) + [5, 3, 2, 1][e - 12], t, .22); }
-      if (pb % 4 === 3 && e === 12) castanets(t, .06, 4, E / 2);
+      if (pb % 4 === 3 && e === 12) { castanets(t, .06, 4, E / 2); rasgRoll(up, t + E * 2, E * 2, .1); }
     } },
   { // Fossil Flats: a lab-coat beat with the tune on museum mallets. On a streak the theremin takes the solo
     name: 'Fossil Flats', sub: 'Electro beat, lab bleeps and marimba. Theremin solo on a streak', gain: 1.0,
@@ -8547,7 +8564,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.76.0';
+const GAMBA_VERSION = '0.77.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
