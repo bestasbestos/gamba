@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.70.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.71.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -685,6 +685,8 @@ body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
 #suspn.dn{animation:snDn .55s ease-out}
 @keyframes snUp{0%{transform:scale(1.45);color:#ff5a3a}100%{transform:scale(1)}}
 @keyframes snDn{0%{transform:scale(1.3);color:#9af0a8}100%{transform:scale(1)}}
+#srchbar{max-width:100%}
+#susspay{font-style:normal;font-size:15px;color:#ff7ad0;white-space:nowrap;text-shadow:0 2px 0 #0009}
 </style>
 </head>
 <body>
@@ -8515,7 +8517,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.70.0';
+const GAMBA_VERSION = '0.71.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9339,6 +9341,44 @@ function suspTick(ts) {
   requestAnimationFrame(suspTick);
 }
 requestAnimationFrame(suspTick);
+
+/* ---------- Sussy Baka: the cheater's broken combo. The higher your suspicion, the more you get paid ----------
+   Adrenaline (Cheats) and Poker Face (Camera) are solid cheater mods on their own. Together, every win pays +1% per 1%
+   of suspicion. The temptation: pump suspicion with cheats, ditch them when the search starts (Poker Face buys time),
+   then ride an empty bag at 80-90% for +80-90% on every win. 100% still walks you out, combo or not. */
+Object.assign(ANGLES, {
+  adren: { n: 'Adrenaline', t: 'Cheats', d: 'Wins pay 15% more while you carry a cheat.' },
+  poker: { n: 'Poker Face', t: 'Camera', d: 'Searches give you 3 more seconds to ditch your cheats.' },
+});
+PAIRS.push(['adren', 'poker', 'Sussy Baka', 'The higher your suspicion, the more you get paid: wins pay +1% for every 1% of suspicion.']);
+{
+  const _roundFxAQ = roundFx;
+  roundFx = function (d) {
+    const s0 = S ? S.susp || 0 : 0, st0 = S ? S.streak || 0 : 0;
+    const r = _roundFxAQ.apply(this, arguments);
+    if (S && d && d.net && phase === 'play' && (S.streak || 0) > st0) {   // a win (lucky wins too)
+      const won = Math.abs(d.net), q = typeof fxPos === 'function' ? fxPos() : player;
+      let add = 0;
+      if (hasA('adren') && carryingAny()) { add += won * .15; modFire('adren'); }
+      if (pairOn('Sussy Baka') && s0 >= 1) { const x = won * s0 / 100; add += x; popText(q.x, q.y - 46, `SUS +${Math.round(s0)}%`, '#ff7ad0', s0 >= 60); }
+      add = Math.round(add); if (add > 0) { S.chips += add; hud(); }
+    }
+    return r;
+  };
+  const _srchStartAQ = srchStart;
+  srchStart = function () { const r = _srchStartAQ.apply(this, arguments); if (S && hasA('poker')) { SRCH.end += 3; modFire('poker'); } return r; };
+  // with Sussy Baka on, the payout bonus rides next to the suspicion number
+  const _hudAQ = hud;
+  hud = function () {
+    const r = _hudAQ.apply(this, arguments);
+    const n = document.getElementById('suspn'); if (!n) return r;
+    let t = document.getElementById('susspay');
+    const on = S && pairOn('Sussy Baka');
+    if (on && !t) { t = document.createElement('i'); t.id = 'susspay'; n.insertAdjacentElement('afterend', t); }
+    if (t) { t.hidden = !on; if (on) { const s = `+${Math.round(S.susp)}% pay`; if (t.textContent !== s) t.textContent = s; } }
+    return r;
+  };
+}
 
 /* ---------- boot ---------- */
 function start(saved) {
