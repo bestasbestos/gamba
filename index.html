@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.86.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.87.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -718,7 +718,7 @@ body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
 <body>
 <canvas id="cv"></canvas>
 <div id="title" hidden><canvas id="tcv"></canvas><div class="tlogo"><h1>GAMBA</h1><p>One tower. Eight casinos. Don't get caught.</p></div>
-<div class="tbtm"><button class="pri" id="tplay">Play</button><button id="twall">Unlock wall</button><button id="tsound" class="tsnd" aria-pressed="false">Tap anywhere for sound</button></div></div>
+<div class="tbtm"><button class="pri" id="tplay">Play</button><button id="twall">Unlock wall</button><button id="tsound" class="tsnd" aria-pressed="true">♪ Sound on</button></div></div>
 <div id="wall" hidden></div>
 <div id="hud">
   <div class="row">
@@ -8629,7 +8629,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.86.0';
+const GAMBA_VERSION = '0.87.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9735,6 +9735,21 @@ function openPause() {
   };
 }
 $('help').onclick = () => { if (phase === 'play') openPause(); else if (phase === 'paused' && !$('qcoach')) { $('modal').hidden = true; phase = 'play'; } };
+
+/* ---------- sound starts on its own: no "tap for sound" ----------
+   The sound engine starts as soon as the start screen shows. The Windows app allows that outright, so the music just
+   plays. A browser may hold it until the first touch, click or key press of any kind; it starts right then, no prompt. */
+{
+  const _showTitleScreenAX = showTitleScreen;
+  showTitleScreen = function () { try { audioInit(); } catch (_) {} const r = _showTitleScreenAX.apply(this, arguments); try { titleSoundLabel(); } catch (_) {} return r; };
+  const wake = () => { if (AU.ctx && AU.ctx.state !== 'running') { AU.ctx.resume().then(() => { try { titleSoundLabel(); } catch (_) {} }).catch(() => {}); } if (AU.keep && AU.keep.paused && !AU.muted) AU.keep.play().catch(() => {}); };
+  for (const ev of ['pointerdown', 'touchstart', 'keydown', 'mousedown']) addEventListener(ev, wake, { capture: true, passive: true });
+  const _titleSoundLabelAX = titleSoundLabel;
+  titleSoundLabel = function () {   // a plain mute switch now; never "tap for sound"
+    const b = $('tsound'); if (!b) return _titleSoundLabelAX.apply(this, arguments);
+    b.textContent = AU.muted ? 'Sound off · tap to turn on' : '♪ Sound on'; b.setAttribute('aria-pressed', String(!AU.muted));
+  };
+}
 
 /* ---------- boot ---------- */
 function start(saved) {
