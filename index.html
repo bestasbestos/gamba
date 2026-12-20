@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.87.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.88.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -713,6 +713,23 @@ body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
 .pausebox{text-align:center}
 .pausebox .psub{color:#c9b08a;line-height:1.45;margin:4px 0 14px}
 .pausebox button{display:block;width:100%;margin:8px 0 0}
+/* the tutorial floor: everything cardboard */
+body.tut #cv{filter:sepia(1) saturate(1.55) hue-rotate(-14deg) brightness(1.22) contrast(.86)}
+#cbx{display:none}
+body.tut #cbx{display:block;position:fixed;inset:0;pointer-events:none;z-index:2;mix-blend-mode:multiply;
+  background:repeating-linear-gradient(90deg,rgba(120,75,30,.16) 0,rgba(120,75,30,0) 3px,rgba(255,240,210,0) 5px,rgba(120,75,30,.16) 8px),radial-gradient(ellipse at center,rgba(0,0,0,0) 60%,rgba(80,45,15,.3) 100%)}
+body.tut #cbx span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%) rotate(-2deg);mix-blend-mode:normal;background:#c8955a;color:#3a2210;
+  font-size:15px;letter-spacing:.08em;padding:5px 14px;border:2px solid #7a5028;box-shadow:0 2px 0 #0006;white-space:nowrap}
+body.tut #cbx span::before,body.tut #cbx span::after{content:"";position:absolute;top:-8px;width:34px;height:14px;background:#e8dcb0cc;transform:rotate(-12deg)}
+body.tut #cbx span::before{left:-14px}
+body.tut #cbx span::after{right:-14px;transform:rotate(14deg)}
+#obj .tutn{color:#ffd25a;margin-right:6px}
+#obj #tutgot{padding:3px 10px;margin-left:6px;font-size:14px;min-height:0}
+#ttut.new{box-shadow:0 0 0 3px #ffd25a}
+#ttut.new::after{content:"New here?";position:absolute;top:-10px;right:-6px;background:#ffd25a;color:#2a1a08;font-size:12px;padding:2px 6px}
+#ttut{position:relative}
+.tutdone{text-align:center}
+.tutdone button{display:block;width:100%;margin-top:8px}
 </style>
 </head>
 <body>
@@ -8337,7 +8354,7 @@ function mzBar(nb) {
   } else { MZ.rising = false; MZ.lvl = want; }
 }
 function themeSong(fl) {
-  const P = FLR[fl];
+  const P = typeof fl === 'object' ? fl : FLR[fl];
   return () => {
     const a = AU.ctx; if (!a) return; mzEnsure();
     while (AU.next < a.currentTime + .3) {
@@ -8354,6 +8371,55 @@ function themeSong(fl) {
   };
 }
 FLR.forEach((P, i) => { SONGS['g' + i] = themeSong(i); });
+/* ---------- the tutorial floor: a cardboard band ----------
+   Everything on the practice floor is made of cardboard, so is the band: a box drum, a paper snare, a rubber-band bass,
+   a toy piano and two kazoos on the tune. On a streak it gets excited: the box drum on every beat and a slide whistle. */
+function boxDrum(t, v) {
+  const a = AU.ctx, s = mzOsc('sine', 150, t, t + .25), g = a.createGain();
+  s.frequency.exponentialRampToValueAtTime(78, t + .12); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); s.connect(g); g.connect(mzO());
+  nz(t, .08, v * .5, 'lowpass', 380, .8); nz(t + .003, .025, v * .12, 'bandpass', 1500, 1.4);
+}
+function paperSnare(t, v) { nz(t, .09, v, 'bandpass', 2300, .7, { rv: .12 }); for (let k = 1; k < 4; k++) nz(t + k * .009, .012, v * .35, 'highpass', 4200, .8); }
+function rubberBass(m, t, v, d) {
+  const a = AU.ctx, f = mtof(m), s = mzOsc('triangle', f * Math.pow(2, 2 / 12), t, t + d + .2), lp = mzLP(900), g = a.createGain();
+  s.frequency.exponentialRampToValueAtTime(f, t + .045); s.connect(lp); lp.connect(g);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + Math.min(d, .5)); g.connect(mzO());
+}
+function toyPiano(m, t, v) { bell(m, t, v); blip(m + 12, t, v * .25); }
+function kazoo(m, t, d, v) {
+  const a = AU.ctx, f = mtof(m), end = t + d, s = mzOsc('sawtooth', f, t, end + .1), q = mzOsc('square', f * 1.004, t, end + .1), bp = mzBP(1150, 1.3), pk = a.createBiquadFilter(), lp = mzLP(3600), g = a.createGain(), gq = a.createGain();
+  pk.type = 'peaking'; pk.frequency.value = 2400; pk.gain.value = 9; pk.Q.value = 2; gq.gain.value = .45; q.connect(gq); gq.connect(bp); s.connect(bp); bp.connect(pk); pk.connect(lp); lp.connect(g);
+  for (const o of [s, q]) { o.frequency.setValueAtTime(f * Math.pow(2, -.7 / 12), t); o.frequency.exponentialRampToValueAtTime(o === q ? f * 1.004 : f, t + .05); if (d > .3) mzVib(o, f, t + .15, end, .014, 6.2); }
+  mzEnv(g.gain, t, .02, v, .03, .85, .15, end, .05); g.connect(mzO()); mzSend(g, .15);
+}
+function slideWhistle(m1, m2, t, d, v) {
+  const a = AU.ctx, s = mzOsc('sine', mtof(m1), t, t + d + .1), g = a.createGain();
+  s.frequency.exponentialRampToValueAtTime(mtof(m2), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .04); g.gain.setTargetAtTime(0, t + d - .05, .04); s.connect(g); g.connect(mzO()); mzSend(g, .25);
+}
+const TUTP = {
+  name: 'Practice', sub: 'The cardboard band: box drum, paper snare, rubber-band bass, toy piano and kazoos', gain: 1.8,
+  pol: { pad: 0, drive: 0, str: 0, cry: 0, choir: 0 }, spk: (m, t) => toyPiano(m, t, .03),
+  lo(t, e, pb, lv, E) {   // a bouncy little homemade band
+    const ch = TCH[pb % 8], m = MEL[pb][e], ml = melAt(pb, e);
+    if (e === 0 || e === 8 || (lv && e === 10)) boxDrum(t, e === 0 ? .44 : .34);
+    if (e === 4 || e === 12) paperSnare(t, .07);
+    if (e % 2 === 1) shaker(t, e % 4 === 3 ? .012 : .007);
+    if (e === 0) rubberBass(ch.r + 12, t, .55, E * 5); if (e === 8) rubberBass(ch.r + 19, t, .48, E * 5); if (lv && (e === 6 || e === 14)) rubberBass(ch.r + 12, t, .34, E * 1.6);
+    if (e === 4 || e === 12) voiceTriad(ch, 60, 72, [ml, ml != null ? harmUnder(ml - 12, ch) : null]).forEach(n => toyPiano(n, t, .034));
+    if (m) { const n = m[0] - 12; kazoo(n, t, m[1] * E * .93, .1); if (pb >= 8) { const h = harmUnder(n, ch); if (h != null) kazoo(h, t + .008, m[1] * E * .9, .06); } }
+  },
+  hi(t, e, pb, E) {       // the cardboard band gets excited
+    const ch = TCH[pb % 8], m = MEL[pb][e], ml = melAt(pb, e);
+    if (e % 4 === 0) boxDrum(t, e === 0 ? .42 : .32);
+    if (e === 4 || e === 12) { paperSnare(t, .11); clap(t, .04); }
+    if (e % 2 === 1) shaker(t, e % 4 === 3 ? .016 : .01);
+    if (e % 4 === 0) { let b = [ch.r + 12, ch.r + 19, ch.r + 24, ch.r + 19][e >> 2]; if (ml != null && semi(b, ml)) b = b % 12 === ch.r % 12 ? b + 7 : b - 7; rubberBass(b, t, .48, E * 3.2); }
+    if (e % 2 === 0) { const ar = voiceTriad(ch, 64, 79, [ml]); if (ar.length) toyPiano(ar[(e >> 1) % ar.length], t, .026); }
+    if (m) { const n = m[0] - 12; kazoo(n, t, m[1] * E * .92, .11); const h = harmUnder(n, ch); if (h != null) kazoo(h, t + .008, m[1] * E * .9, .065); }
+    if (pb % 4 === 3 && e === 12) slideWhistle(ch.r + 24, ch.r + 36, t, E * 3.6, .05);
+  },
+};
+SONGS.tut = themeSong(TUTP);
 // SNES-style polish shared by every floor: a warm chord bed, a catchy echoing answer in the melody's gaps, and a light push forward
 const MELBUSY = MEL.map(row => { const b = new Array(16).fill(0); for (const k in row) { const [m, d] = row[k]; for (let i = +k; i < Math.min(16, +k + d); i++) b[i] = 1; } return b; });
 function polishLo(P, t, e, pb, lv, E) {
@@ -8532,7 +8598,7 @@ function titleStep(t, e, bar, E) {
 /* ---------- plumbing into the game ---------- */
 function mzStyle(st) {
   if (!MZ.N) return; const t = AU.ctx.currentTime, fl = /^g(\d)$/.exec(st || '');
-  const P = fl ? FLR[+fl[1]] : null, g = st === 'g7' ? 1.0 : st === 'title' ? 1.0 : (P ? P.gain : 1);
+  const P = fl ? FLR[+fl[1]] : st === 'tut' ? TUTP : null, g = st === 'g7' ? 1.0 : st === 'title' ? 1.0 : (P ? P.gain : 1);
   MZ.N.bus.gain.setTargetAtTime(g * MZ.mix, t, .1);
   MZ.N.ch.lp.frequency.setTargetAtTime(P && P.chLP ? P.chLP : 3200, t, .05);
 }
@@ -8629,7 +8695,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.87.0';
+const GAMBA_VERSION = '0.88.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -8972,7 +9038,7 @@ function budHud() {
   const _enterFloorAF = enterFloor;
   enterFloor = function (f) {
     const r = _enterFloorAF.apply(this, arguments);
-    if (S && !S.budT) { S.budT = 1; S.bud = budFor(); S.roll = 0; S.rollTold = 0; setTimeout(() => { if (S && phase === 'play') jtoast(`You've got ${budFor()} bets for the whole tower. When they're gone, security sweeps the building for me. Hold your floor's goal when that happens, or we're done.`); }, 4500); }
+    if (S && !S.budT) { S.budT = 1; S.bud = budFor(); S.roll = 0; S.rollTold = 0; const s0 = S; setTimeout(() => { if (S && S === s0 && !S.tutorial && phase === 'play') jtoast(`You've got ${budFor()} bets for the whole tower. When they're gone, security sweeps the building for me. Hold your floor's goal when that happens, or we're done.`); }, 4500); }
     budHud(); return r;
   };
   const _hudAF = hud;
@@ -9749,6 +9815,114 @@ $('help').onclick = () => { if (phase === 'play') openPause(); else if (phase ==
     const b = $('tsound'); if (!b) return _titleSoundLabelAX.apply(this, arguments);
     b.textContent = AU.muted ? 'Sound off · tap to turn on' : '♪ Sound on'; b.setAttribute('aria-pressed', String(!AU.muted));
   };
+}
+
+/* ---------- the tutorial floor: a cardboard practice run ----------
+   The start menu's Tutorial button opens a practice floor where everything is made of cardboard, with its own cardboard
+   band. Jeremiah teaches the systems one at a time. Nothing counts: the real saved run, the unlocks, the vault, Heat and
+   the run count are put back exactly as they were when you leave, and nothing is saved while you practise. */
+const TUT = { on: false, i: 0, snap: null, rounds: 0, cheated: false, searchSeen: false, jx: false, paused: false, objH: '' };
+const TUTL = [
+  { obj: 'Walk to the roulette table.', say: 'Welcome to practice. Everything here is cardboard and nothing counts. Hold anywhere to walk (keys and controllers work too). Walk over to the roulette table.', done: () => mode === 'rl' },
+  { obj: 'Tap a chip, tap red or black, then Spin.', say: 'Tap a chip, tap red or black, then Spin. That\'s a bet.', enter: () => { TUT.rounds = 0; }, done: () => TUT.rounds >= 1 },
+  { obj: 'Up top: your chips, the goal and bets left.', got: 1, say: 'Up top: your chips and this floor\'s goal. Reach the goal, walk to the exit, and the elevator takes you up. Bets left counts down for the whole tower. When it hits zero, security sweeps the building.' },
+  { obj: 'The red cone is the camera. The suits are watching.', got: 1, say: 'See the red cone? That\'s the camera, and the suits walk the floor. Play fair and nobody cares. Cheat where they can see and suspicion climbs. The bar up top shows it, notched every 10%. Half suspicion with cheats on you means a search.' },
+  { obj: 'Buy the magnetic ball from the shady guy, while the camera looks away.', enter: () => { S.chips = Math.max(S.chips, 320); S.shelf = ['magnet', 'ace', 'clip']; S.shelfFloor = FLOOR; S.items.magnet = 0; hud(); },
+    say: 'The guy at the bar sells cheats. Buy the magnetic ball, but only while the camera\'s eye is closed. If it sees you buy, you\'re caught.', done: () => S.items.magnet > 0 },
+  { obj: 'Back to roulette: one chip on a number, switch the Magnet on, Spin.', enter: () => { TUT.cheated = false; },
+    say: 'Back to roulette. Put one chip on a single number, switch the Magnet on and Spin. The tag next to the table shows the heat it costs right now, and the odds it backfires. Wait for the camera to look away.', done: () => TUT.cheated },
+  { obj: 'You\'re being searched: ditch your cheats in time.', enter: () => { TUT.searchSeen = false; S.items.magnet = Math.max(1, S.items.magnet); S.cheats = Math.max(1, S.cheats || 0); if (mode) { try { closeGame(); } catch (_) {} } S.susp = 52; hud(); },
+    say: 'Uh oh: over half suspicion with a cheat on you, so security is coming to search you. You get a few seconds. Ditch your cheats (or tip, or use an escape item) before they arrive.', done: () => TUT.searchSeen && !SRCH.on && phase === 'play' },
+  { obj: 'Order a drink at the bar.', enter: () => { S.susp = Math.min(S.susp, 15); S.chips = Math.max(S.chips, 320); hud(); },
+    say: 'The bar pours luck. A drink\'s luck adds straight onto your chance of winning, whatever you bet on. Stack drinks and the bartender might cut you off. Order one.', done: () => drinksActive().length > 0 },
+  { obj: 'Pick a mod to plug into Jeremiah.', enter: () => { if (mode) { try { closeGame(); } catch (_) {} } setTimeout(() => { if (TUT.on && TUT.i === 8) openDraft(() => { phase = 'play'; }); }, 900); },
+    say: 'See the clover on me? That\'s your drink\'s luck. Now the fun part: every floor you plug one mod into me. They stack for the whole run and pair up into combos. Pick one.', done: () => (S.angles || []).length > 0 && phase === 'play' },
+  { obj: 'Tap Jeremiah, then go back to the floor.', enter: () => { TUT.jx = false; }, say: 'Tap me any time to see what every mod has done for you this run. The game pauses while you look.', done: () => TUT.jx && phase === 'play' },
+  { obj: 'Press pause, then Resume.', enter: () => { TUT.paused = false; }, say: 'The pause button stops everything. How to play, and Save & return to start, live there.', done: () => TUT.paused && phase === 'play' },
+  { obj: 'You\'re at the goal: walk to the exit at the bottom.', enter: () => { if (mode) { try { closeGame(); } catch (_) {} } S.chips = Math.max(S.chips, GOAL); hud(); },
+    say: 'Last step. You\'re at the goal: walk to the exit at the bottom and the elevator takes you up. That\'s the whole game, eight floors of it.' },
+];
+function tutSay(L) { setTimeout(() => { if (TUT.on) jtoast(L.say, 'good'); }, 350); }
+function tutGo(i) { TUT.i = i; const L = TUTL[i]; try { L.enter && L.enter(); } catch (e) { console.warn('tutorial', e); } tutSay(L); TUT.objH = ''; hud(); }
+function tutNext() { if (!TUT.on) return; sfx('coin'); if (TUT.i + 1 < TUTL.length) tutGo(TUT.i + 1); }
+function tutObj() {
+  const el = $('obj'); if (!el || !TUT.on) return; const L = TUTL[TUT.i];
+  const h = `<span class="tutn">Practice ${TUT.i + 1}/${TUTL.length}</span> ${L.obj}${L.got ? ' <button id="tutgot">Got it</button>' : ''}`;
+  if (TUT.objH !== h) { TUT.objH = h; el.innerHTML = h; const b = $('tutgot'); if (b) b.onclick = e => { e.stopPropagation(); tutNext(); }; }
+}
+function tutStart() {
+  audioInit(); sfx('click');   // the real run is already saved by the time you're on the start menu
+  TUT.snap = JSON.stringify(META); try { TUT.runRaw = localStorage.getItem(RUNKEY); TUT.metaRaw = localStorage.getItem('redmesa-meta'); } catch (_) {} TUT.on = true; TUT.i = 0;
+  // a fresh practice run: roulette and blackjack on the floor, plenty of bets, no timed challenge, no automatic mod pick
+  newRun({ tutorial: 1, started: true, budT: 1, bud: 150, roll: 0, chalDone: { 0: 1 }, drafted: { 0: 1 }, angles: [] });
+  let L = null; for (let k = 0; k < 400; k++) { L = rollFloor(0); const g = Object.values(L.spots); if (g.includes('rl') && g.includes('bj')) break; }
+  S.lineup = { 0: L }; enterFloor(0); S.shelf = ['magnet', 'ace', 'clip']; S.shelfFloor = 0;
+  document.body.classList.add('tut'); $('title').hidden = true; $('modal').hidden = true; mode = null; sheet.hidden = true;
+  setMusic('tut'); jxIcons(); phase = 'play'; tutGo(0); hud();
+}
+function tutFinish() {
+  const m = $('modal'); phase = 'title'; mode = null; sheet.hidden = true; sfx('jackpot');
+  m.innerHTML = `<div class="box tutdone"><div class="zig"></div><h1>Practice done</h1>
+    <p class="holo sysn"><i class="sysl">JEREMIAH</i>That's everything. The real tower has all of it, eight floors of it, with real stakes. Cheat smart, drink careful, and don't get caught.</p>
+    <button class="pri" id="tutplay">Play the tower</button><button class="sec" id="tutmenu">Start menu</button></div>`;
+  m.hidden = false;
+  $('tutplay').onclick = () => { tutExit(); setTimeout(() => $('tplay').click(), 50); };
+  $('tutmenu').onclick = () => tutExit();
+}
+function tutExit() {
+  if (!TUT.on) return;
+  TUT.on = false; document.body.classList.remove('tut');
+  // put everything back: the unlocks, vault, Heat and run count as they were, and the real saved run
+  try { const snap = JSON.parse(TUT.snap); for (const k of Object.keys(META)) delete META[k]; Object.assign(META, snap); } catch (_) {}
+  try { if (TUT.runRaw == null) localStorage.removeItem(RUNKEY); else localStorage.setItem(RUNKEY, TUT.runRaw); if (TUT.metaRaw != null) localStorage.setItem('redmesa-meta', TUT.metaRaw); } catch (_) {}
+  try { srchStop(); } catch (_) {}
+  mode = null; sheet.hidden = true; $('modal').hidden = true; const q = $('qcoach'); if (q) q.remove(); const jp = $('jxpanel'); if (jp) jp.hidden = true;
+  const sv = loadRun(), ok = sv && typeof sv.chips === 'number' && !sv.over;
+  newRun(ok ? sv : null); jxIcons(); showTitleScreen(ok && sv.started); hud();
+}
+{
+  // nothing is saved while you practise: the run and meta save slots are locked at the storage layer, whoever tries to write
+  // them (some code keeps its own reference to saveRun), so even closing the game mid-practice can't touch the real save
+  const _setItemAW = Storage.prototype.setItem, _removeItemAW = Storage.prototype.removeItem, locked = k => TUT.on && (k === RUNKEY || k === 'redmesa-meta');
+  Storage.prototype.setItem = function (k, v) { if (locked(k)) return; return _setItemAW.call(this, k, v); };
+  Storage.prototype.removeItem = function (k) { if (locked(k)) return; return _removeItemAW.call(this, k); };
+  // in practice nothing ends the run: getting caught or going broke resets that lesson instead
+  const _endRunAW = endRun;
+  endRun = function (kind) {
+    if (!TUT.on) return _endRunAW.apply(this, arguments);
+    try { srchStop(); } catch (_) {}
+    mode = null; sheet.hidden = true; $('modal').hidden = true; S.susp = 0; S.chips = Math.max(S.chips, 250); S.cheats = 0; phase = 'play';
+    if (kind === 'caught') for (const k in S.items) if (!ITEMS[k].legal) S.items[k] = 0;   // they confiscate your cheats, the way a real search would
+    for (const g of guards) { g.mode = 'blend'; g.path = null; } hud();
+    jtoast(kind === 'caught' ? 'That\'s how you get caught. In a real run it\'s over and they keep your unlocks. Here, try that again.' : 'Out of chips. In a real run that ends it. Here, have some more.', 'bad');
+    TUT.objH = ''; tutGo(TUT.i);
+  };
+  const _floorClearedAW = floorCleared;
+  floorCleared = function () { if (!TUT.on) return _floorClearedAW.apply(this, arguments); if (TUT.i === TUTL.length - 1) return tutFinish(); jtoast('Not yet. Finish the lessons first: it\'s the last one.', 'good'); };
+  const _completeObjAW = completeObj; completeObj = function () { if (TUT.on) return; return _completeObjAW.apply(this, arguments); };
+  // what the lessons listen for
+  const _roundFxAW = roundFx; roundFx = function () { const r = _roundFxAW.apply(this, arguments); if (TUT.on) TUT.rounds++; return r; };
+  const _cheatHeatAW = cheatHeat; cheatHeat = function () { if (TUT.on) TUT.cheated = true; return _cheatHeatAW.apply(this, arguments); };
+  const _cheatFailAW = cheatFail; cheatFail = function () { const r = _cheatFailAW.apply(this, arguments); if (TUT.on && r) TUT.cheated = true; return r; };
+  const _srchStartAW = srchStart; srchStart = function () { if (TUT.on) TUT.searchSeen = true; return _srchStartAW.apply(this, arguments); };
+  const _jxPanelAW = jxPanel; jxPanel = function () { if (TUT.on) TUT.jx = true; return _jxPanelAW.apply(this, arguments); };
+  const _openPauseAW = openPause;
+  openPause = function () {
+    const r = _openPauseAW.apply(this, arguments);
+    if (TUT.on) { TUT.paused = true; const b = $('psave'); if (b) { b.textContent = 'Leave practice'; b.onclick = () => { sfx('click'); tutExit(); }; } }
+    return r;
+  };
+  const _hudAW = hud; hud = function () { const r = _hudAW.apply(this, arguments); if (TUT.on) tutObj(); return r; };
+  setInterval(() => { if (!TUT.on || phase !== 'play') return; const L = TUTL[TUT.i]; if (L && L.done && L.done()) tutNext(); }, 300);
+  // the start menu: Tutorial takes the Soundtrack button's place
+  const ost = $('tost');
+  if (ost && !$('ttut')) {
+    ost.insertAdjacentHTML('beforebegin', '<button id="ttut">Tutorial</button>'); ost.style.display = 'none';
+    $('ttut').onclick = () => tutStart();
+    if (!(+META.runs > 0)) $('ttut').classList.add('new');
+  }
+  // the cardboard over the floor: corrugation, a little vignette, and a taped-on sign
+  document.body.insertAdjacentHTML('beforeend', '<div id="cbx" aria-hidden="true"><span>PRACTICE · ALL CARDBOARD</span></div>');
 }
 
 /* ---------- boot ---------- */
