@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.72.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.73.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -1684,7 +1684,9 @@ function slotAct(a, btn) {
     sfx('sleeve'); slotAnim(slot.pos.map((p, i) => i === r ? p + d : null), [.25, .25, .25], slotResolve); slot.phase = 'spin';
   }
   if (a === 'printer' && S.items.printer > 0 && slot.phase !== 'spin' && slot.phase !== 'nudge') {
-    S.items.printer--; S.cheats = (S.cheats || 0) + 1; slot.print = { t: 0, total: Math.max(slot.bet * 25, Math.round(priceOf('printer') * 1.6 / 5) * 5), paid: 0 }; slot.phase = 'spin'; slot.msg = 'The machine goes haywire!';
+    S.items.printer--; S.cheats = (S.cheats || 0) + 1;
+    if (cheatFail('printer')) { const lost = Math.min(S.chips, slot.bet); S.chips -= lost; slot.msg = `The printer jams and smokes. You lose ${lost}.`; objEv('cheat', { w: watchers('slot') }); hud(); setTimeout(checkBroke, 700); return renderSheet(); }
+    slot.print = { t: 0, total: Math.max(slot.bet * 25, Math.round(priceOf('printer') * 1.6 / 5) * 5), paid: 0 }; slot.phase = 'spin'; slot.msg = 'The machine goes haywire!';
     sfx('jackpot', true); addSusp(60, 'The machine goes haywire and sprays coins everywhere! Every head in the room turns. +60 suspicion');
     objEv('cheat', { w: watchers('slot') }); hud(); return renderSheet();
   }
@@ -1695,6 +1697,7 @@ function slotAct(a, btn) {
     if (slot.keySym >= 0 && S.items.key > 0) {
       S.items.key--; slot.keyUsed = slot.keySym; slot.keySym = -1; slot.cheat = watchers('slot');
       targets = STRIPS.map(st => { const o = []; st.forEach((s, j) => s === slot.keyUsed && o.push(j)); return o[Math.floor(Math.random() * o.length)]; });
+      if (cheatFail('key')) { const o = []; STRIPS[2].forEach((s, j) => s !== slot.keyUsed && s !== 0 && o.push(j)); targets[2] = o[Math.floor(Math.random() * o.length)]; }
     } else if (S.items.pity > 0 && (S.dry || 0) >= 10) {
       const cherry = STRIPS.map(st => { const o = []; st.forEach((s, j) => s === 0 && o.push(j)); return o[Math.floor(Math.random() * o.length)]; });
       targets = [cherry[0], cherry[1], Math.floor(Math.random() * 20)]; toast('Pity timer. The machine feels sorry for you.', 'good');
@@ -1982,8 +1985,8 @@ function crAct(a, btn) {
     let d;
     if (cr.armed && S.items.dice > 0) {
       S.items.dice--; if (!S.items.dice) cr.armed = false;
-      let best = -1e9, opts = [];
-      for (let i = 1; i <= 6; i++) for (let j = 1; j <= 6; j++) { const n = crEval(cr.bets, cr.point, i + j).net; if (n > best) { best = n; opts = [[i, j]]; } else if (n === best) opts.push([i, j]); }
+      const bf = cheatFail('dice'); let best = bf ? 1e9 : -1e9, opts = [];
+      for (let i = 1; i <= 6; i++) for (let j = 1; j <= 6; j++) { const n = crEval(cr.bets, cr.point, i + j).net; if (bf ? n < best : n > best) { best = n; opts = [[i, j]]; } else if (n === best) opts.push([i, j]); }
       d = opts[Math.floor(Math.random() * opts.length)]; cr.cheat = watchers('cr'); sfx('sleeve');
     } else { d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; cr.cheat = null; }
     cr.rolling = true; cr.anim = { t: 0, dur: 1.1, d }; cr.msg = ''; sfx('dice');
@@ -2065,6 +2068,7 @@ function hrAct(a, btn) {
     if (hr.armed && S.items.tonic > 0) {
       S.items.tonic--; if (!S.items.tonic) hr.armed = false;
       win = +Object.entries(hr.bets).sort((p, q) => q[1] * (hr.odds[q[0]] + 1) - p[1] * (hr.odds[p[0]] + 1))[0][0]; hr.cheat = watchers('hr'); sfx('sleeve');
+      if (cheatFail('tonic')) { const free = [0, 1, 2, 3, 4, 5].filter(i => !hr.bets[i]); win = free.length ? free[Math.floor(Math.random() * free.length)] : (win + 1) % 6; }
     } else {
       hr.cheat = null; const w = hr.odds.map(o => 1 / (o + 1)), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot; win = 0; for (let i = 0; i < 6; i++) { r -= w[i]; if (r <= 0) { win = i; break; } }
       if (S.items.trust > 0) { if (Math.random() < .7) win = hr.tip; else if (win === hr.tip) win = (hr.tip + 1 + Math.floor(Math.random() * 5)) % 6; }
@@ -3220,7 +3224,7 @@ GAMES.ou = {
     let d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], cheat = null;
     if (OU.armed && S.items.dice > 0) {
       S.items.dice--; if (!S.items.dice) OU.armed = false; cheat = watchers('ou');
-      const top = Object.entries(OU.bets).sort((a, b) => b[1] - a[1])[0][0], ok = s => top === 'u' ? s < 7 : top === 'o' ? s > 7 : s === 7;
+      const top = Object.entries(OU.bets).sort((a, b) => b[1] - a[1])[0][0], ok0 = s => top === 'u' ? s < 7 : top === 'o' ? s > 7 : s === 7, bf = cheatFail('dice'), ok = s => bf ? !ok0(s) : ok0(s);
       for (let i = 0; i < 50 && !ok(d[0] + d[1]); i++) d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
     }
     OU.dice = d; OU.rolling = false; const s = d[0] + d[1], b = OU.bets;
@@ -3453,7 +3457,7 @@ GAMES.ch = {
   update(dt) {
     if (CH.phase !== 'shake') return; CH.t += dt; if (CH.t < 1.3) return;
     let d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], cheat = null;
-    if (CH.armed && S.items.dice > 0) { S.items.dice--; if (!S.items.dice) CH.armed = false; cheat = watchers('ch'); const want = (CH.bets.cho || 0) >= (CH.bets.han || 0) ? 0 : 1; for (let i = 0; i < 50 && ((d[0] + d[1]) % 2 !== want || (d[0] === 1 && d[1] === 1)); i++) d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; }
+    if (CH.armed && S.items.dice > 0) { S.items.dice--; if (!S.items.dice) CH.armed = false; cheat = watchers('ch'); const want = ((CH.bets.cho || 0) >= (CH.bets.han || 0) ? 0 : 1) ^ (cheatFail('dice') ? 1 : 0); for (let i = 0; i < 50 && ((d[0] + d[1]) % 2 !== want || (d[0] === 1 && d[1] === 1)); i++) d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; }
     CH.dice = d; CH.phase = 'bet'; sfx('bang');
     const s = d[0] + d[1], pin = d[0] === 1 && d[1] === 1, win = pin ? null : s % 2 ? 'han' : 'cho';
     const back = win && CH.bets[win] ? CH.bets[win] * 2 : 0, staked = this.staked(), net = back - staked; S.chips += back; CH.bets = {};
@@ -3526,11 +3530,11 @@ GAMES.sh = {
     }
     if (a === 'shpick' && SH.phase === 'pick') {
       const i = +btn.dataset.v; let pea = SH.pea;
-      if (pea === i && !SH.str && Math.random() < .15) { pea = [0, 1, 2].filter(k => k !== i)[Math.floor(Math.random() * 2)]; SH.pea = pea; }
+      if (pea === i && !SH.str && (SH.burn || Math.random() < .15)) { pea = [0, 1, 2].filter(k => k !== i)[Math.floor(Math.random() * 2)]; SH.pea = pea; }
       SH.lifted = [0, 1, 2]; SH.phase = 'bet';
       const win = pea === i, net = win ? SH.bet * 2 : -SH.bet; if (win) S.chips += SH.bet * 3;
       SH.msg = win ? `Found it! You win ${SH.bet * 2}.` : `Empty. The pea was under another shell. You lose ${SH.bet}.`;
-      SH.bet = 0; if (SH.cheat) { cheatHeat(SH.cheat, { shock: 8, profit: net, label: 'the pea never left your sight' }); SH.cheat = null; } SH.str = false; gPay('sh', net, { win, who: 'A man in a pinstripe suit cracks his knuckles.' });
+      SH.bet = 0; if (SH.cheat) { cheatHeat(SH.cheat, { shock: 8, profit: net, label: 'the pea never left your sight' }); SH.cheat = null; } SH.str = false; SH.burn = false; gPay('sh', net, { win, who: 'A man in a pinstripe suit cracks his knuckles.' });
     }
     hud(); renderSheet();
   },
@@ -3820,7 +3824,7 @@ function rlAct(a, btn) {
     const useMag = rl.armed && S.items.magnet > 0, useCous = rl.cousin && S.items.cousin > 0;
     if (useMag || useCous) {
       if (useMag) { S.items.magnet--; rl.armed = false; } else { S.items.cousin--; rl.cousin = false; }
-      let best = -1, opts = []; for (let i = 0; i <= 36; i++) { const p = payout(i); if (p > best) { best = p; opts = [i]; } else if (p === best) opts.push(i); }
+      const bf = cheatFail(useMag ? 'magnet' : 'cousin'); let best = bf ? 1e9 : -1, opts = []; for (let i = 0; i <= 36; i++) { const p = payout(i); if (bf ? p < best : p > best) { best = p; opts = [i]; } else if (p === best) opts.push(i); }
       n = opts[Math.floor(Math.random() * opts.length)];
       rl.cheat = watchers('rl'); if (useCous) Object.assign(rl.cheat, { mult: .35, ignoreCam: true }); sfx('magnet');
     } else n = Math.floor(Math.random() * 37);
@@ -4943,7 +4947,7 @@ function paBent(net) {
   if (!PA.bend && !PA.balls.some(b => b.bent) && PA.cheat) { cheatHeat(PA.cheat, { shock: 3, profit: PA.bentNet, label: 'those balls kept finding the edges' }); PA.cheat = null; }
 }
 /* shell game: pea on a string */
-function shArm() { SH.str = false; SH.cheat = null; if (useArm('string')) { SH.str = true; SH.cheat = watchers('sh'); } }
+function shArm() { SH.str = false; SH.burn = false; SH.cheat = null; if (useArm('string')) { if (cheatFail('string')) SH.burn = true; else SH.str = true; SH.cheat = watchers('sh'); } }
 /* liar's dice: spyglass, parrot, and calls */
 function ldSpy() { LD.spy = 0; if (useArm('spyglass')) { LD.spy = 3; cheatHeat(watchers('ld'), { shock: 4, profit: 0, label: '' }); } }
 const _ldDefO = ldSetDefault;
@@ -8537,7 +8541,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.72.0';
+const GAMBA_VERSION = '0.73.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9326,7 +9330,7 @@ function ctagUpdate() {
   if (h === 0) { txt = `<b>${nm}</b> now: no heat`; cls = 'g'; }
   else {
     const end = to >= 100 ? ' · <b>caught</b>' : (carryingAny() && S.susp < T && to >= T) ? ' · <b>search</b>' : '';
-    txt = `<b>${nm}</b> now: +${h} heat → ${to}%${end}`; cls = end ? 'r' : watched ? 'y' : 'g';
+    txt = `<b>${nm}</b> now: +${h} heat → ${to}%${FAILP[k] ? ` · ${Math.round(FAILP[k] * 100)}% to fail` : ''}${end}`; cls = end ? 'r' : watched ? 'y' : 'g';
   }
   if (ctagEl.innerHTML !== txt) ctagEl.innerHTML = txt;
   ctagEl.className = 'ctag ' + cls; ctagEl.hidden = false;
@@ -9487,6 +9491,30 @@ function jxClose() { const el = document.getElementById('jxpanel'); if (el) el.h
     if (phase === 'jx') { lastT = now; requestAnimationFrame(loop); return; }
     return _loopAR.apply(this, arguments);
   };
+}
+
+/* ---------- cheats can fail: the stronger the cheat, the likelier it backfires ----------
+   A backfire turns the cheat against you (the ball finds your worst number, the dice roll what pays least, your horse
+   pulls up, the key snaps on a near miss, the printer jams, the hustler palms the pea), so you lose the bet, and it
+   draws a big +25 suspicion on the spot. The price tag shows the odds. Info and nudge cheats don't fail. */
+const FAILP = { printer: .35, key: .30, magnet: .25, dice: .20, tonic: .20, string: .15, cousin: .10 };
+const BUSTLINE = {
+  magnet: 'The magnet clacks against the rotor. The ball hops to your worst number.',
+  cousin: 'The croupier\'s cousin loses his nerve and spins it honest. Badly.',
+  dice: 'The loaded dice tumble the wrong way. The stickman picks one up and frowns.',
+  tonic: 'Your horse chokes on the tonic and pulls up.',
+  key: 'The key snaps in the lock. Two jackpots and a lemon.',
+  printer: 'The printer jams and smokes. The machine eats your bet.',
+  string: 'The string snaps. The hustler palms the pea and grins.',
+};
+function cheatFail(k) {
+  if (!(Math.random() < (FAILP[k] || 0))) return false;
+  sfx('heat'); buzz(); FX.shake = Math.max(FX.shake || 0, .35);
+  const q = typeof fxPos === 'function' ? fxPos() : player; popText(q.x, q.y - 30, 'BUSTED', '#ff3a2a', true);
+  addSusp(25, `Busted. +25 suspicion`);
+  setTimeout(() => jtoast(`${BUSTLINE[k] || 'It backfires.'} That bet is gone, and +25 suspicion.`, 'bad'), 250);
+  mfx('busts', { uses: 1 });
+  return true;
 }
 
 /* ---------- boot ---------- */
