@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.69.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.70.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -672,6 +672,19 @@ body:not(.land) #sheet .trackcv{max-width:max(105px, min(300px, calc((66dvh - 36
 .ctag.y{border-left-color:#e8c34a}
 .ctag.r{border-left-color:#e2453a;background:#3a0e0acc;animation:sushot 1s ease-in-out infinite}
 .ctag.r b{color:#ffb0a0}
+.sus .srow{display:flex;align-items:center;gap:8px}
+.sus .srow .bar{flex:1;min-width:0}
+#suspn{display:inline-block;font-size:22px;line-height:1;min-width:2.7em;text-align:right;color:#5ad06a;transform-origin:right center;text-shadow:0 2px 0 #0009}
+body.land #suspn{font-size:24px}
+/* phones: suspicion gets its own full-width line under the chips: label, bar, number */
+body:not(.land) #hud .row{flex-wrap:wrap;height:auto;row-gap:4px;padding-bottom:5px}
+body:not(.land) #hud .row .sus{order:10;flex:1 0 100%;flex-direction:row;align-items:center;gap:10px}
+body:not(.land) #hud .row .sus small{flex:none}
+body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
+#suspn.up{animation:snUp .55s ease-out}
+#suspn.dn{animation:snDn .55s ease-out}
+@keyframes snUp{0%{transform:scale(1.45);color:#ff5a3a}100%{transform:scale(1)}}
+@keyframes snDn{0%{transform:scale(1.3);color:#9af0a8}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -8502,7 +8515,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.69.0';
+const GAMBA_VERSION = '0.70.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9296,6 +9309,36 @@ function ctagUpdate() {
   else { ctagEl.style.left = Math.max(6, r.left + 8) + 'px'; ctagEl.style.top = Math.max(4, r.top - ctagEl.offsetHeight - 6) + 'px'; }
 }
 setInterval(() => { try { ctagUpdate(); } catch (_) {} }, 200);
+
+/* ---------- the suspicion number: a medium-size readout right of the bar that counts to its new value ---------- */
+{
+  const bar = document.querySelector('.sus .bar');
+  if (bar && !document.getElementById('suspn')) {
+    const row = document.createElement('div'); row.className = 'srow';
+    bar.parentNode.insertBefore(row, bar); row.appendChild(bar);
+    const n = document.createElement('b'); n.id = 'suspn'; n.textContent = '0%'; row.appendChild(n);
+  }
+}
+let suspShown = 0, suspAim = 0, suspLastTs = 0;
+const suspCol = v => v < 25 ? '#5ad06a' : v < 50 ? '#e8c34a' : v < 75 ? '#ff8a3a' : '#e2453a';
+function suspTick(ts) {
+  const el = document.getElementById('suspn');
+  if (el) {
+    const dt = Math.min(.1, Math.max(0, (ts - (suspLastTs || ts)) / 1000)); suspLastTs = ts;
+    const target = S ? Math.max(0, Math.min(100, Math.round(S.susp))) : 0;
+    if (target !== suspAim) {   // a new value: pop, red going up, green coming down
+      el.classList.remove('up', 'dn'); void el.offsetWidth; el.classList.add(target > suspAim ? 'up' : 'dn'); suspAim = target;
+    }
+    const gap = target - suspShown;
+    if (Math.abs(gap) < .5) suspShown = target;
+    else suspShown += Math.sign(gap) * Math.min(Math.abs(gap), Math.max(Math.abs(gap) * 7, 12) * dt);   // eases in, never crawls
+    const v = Math.round(suspShown), s = v + '%';
+    if (el.textContent !== s) el.textContent = s;
+    const c = suspCol(v); if (el.dataset.c !== c) { el.dataset.c = c; el.style.color = c; }
+  }
+  requestAnimationFrame(suspTick);
+}
+requestAnimationFrame(suspTick);
 
 /* ---------- boot ---------- */
 function start(saved) {
