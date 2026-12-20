@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.74.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.75.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -707,6 +707,8 @@ body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
 .jxf b.pos{color:#8af09a}.jxf b.neg{color:#ff8a7a}
 .jxlab{display:block;margin:12px 0 6px;color:#ffd25a;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
 .jxbox button[data-jx]{width:100%;margin-top:6px}
+.cutp{margin:2px 0 6px;color:#ffb08a}
+.cutp b{color:#ff8a6a}
 </style>
 </head>
 <body>
@@ -7547,7 +7549,7 @@ const LUCKMODE = 'odds';   // 'odds': a lucky loss becomes a win of your bet · 
   roundFx = function (d) {
     const dk = drink();
     if (dk && d && d.net) {
-      if (d.net < 0 && phase === 'play' && !LUCK_CAUSE.has(mode) && Math.random() * 100 < dk.luck * 2) {
+      if (d.net < 0 && phase === 'play' && !LUCK_CAUSE.has(mode) && Math.random() * 100 < luckTotal() * 2) {
         const back = -d.net;
         if (LUCKMODE === 'refund') { S.chips += back; d = { ...d, net: 0 }; toast(`Lucky break! The ${dk.name.toLowerCase()} kicks in: your ${back} chips come back.`, 'good'); }
         else { S.chips += back * 2; d = { ...d, net: back, lucky: true }; toast(`Lucky! That loss turns into a win: +${back}.`, 'good'); mfx('luck', { chips: back * 2, uses: 1 }); }
@@ -7611,7 +7613,7 @@ requestAnimationFrame(drunkLook);
 GAMES.bar = {
   reset() {}, staked: () => 0, busy: () => false, leave() {},
   html() {
-    const f = FLOOR, B = BARS[f], dk = drink(), pour = S.pour || 0, bz = Math.round(S.buzz || 0), cut = bz >= 85;
+    const f = FLOOR, B = BARS[f], dk = drink(), pour = S.pour || 0, bz = Math.round(S.buzz || 0), cut = bz >= 85 || S.cutF === FLOOR;
     const card = (d, i) => {
       const st = drinkStats(f, i, pour), p = drinkPrice(i);
       return `<div class="item drk"><img class="dki" src="${glassURI(st.glass, st.liq, st.gar)}" alt=""><div><b>${st.name}</b><span class="tg t-${'crl'[i]}">${DTIERS[i]}</span>
@@ -7620,7 +7622,7 @@ GAMES.bar = {
     };
     return `<div class="zig"></div><div class="hd"><h2>The bar · ${B.who}</h2><button data-a="leave">Leave</button></div>
     <p class="say">${cut ? `"Water's on the house. Everything else is off the menu until you can see straight."` : B.line}</p>
-    ${dk ? `<p class="drnow"><img class="dki sm" src="${glassURI(dk.glass || 'tall', dk.liq || '#fff', dk.gar || '#fff')}" alt="">Drinking: <b>${dk.name}</b>. +${dk.luck}% luck, ${dk.left} round${dk.left === 1 ? '' : 's'} left. A new drink replaces it.</p>` : ''}
+    ${barNow()}
     <div class="buzz"><small>Buzz</small><div class="bar"><i style="width:${bz}%"></i></div><span>${bz < 25 ? 'Sober' : bz < 50 ? 'Tipsy' : bz < 70 ? 'Buzzed' : bz < 85 ? 'Wobbly' : 'Cut off'}</span></div>
     <div class="pour"><span>Next drink: <b>${POURS[pour]}</b>${pour ? ` (luck ×${(1 + .35 * pour).toFixed(2)})` : ''}</span><button data-a="tipsrv" ${pour >= 3 || S.chips < tipPrice() ? 'disabled' : ''}>Tip the server · ${tipPrice()}</button></div>
     ${B.d.map(card).join('')}
@@ -8541,7 +8543,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.74.0';
+const GAMBA_VERSION = '0.75.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9023,7 +9025,7 @@ function jxIcons() {
     e.stopPropagation(); audioInit(); JX.hopT = .6;
     if (typeof jxPanel === 'function' && phase === 'play') return jxPanel();
     const a = (S && S.angles) || [];
-    const dk = luckOn() ? drink() : null, lk = dk ? ` Clover: +${dk.luck}% luck from your ${dk.name.toLowerCase()}, ${dk.left} round${dk.left === 1 ? '' : 's'} left.` : '';
+    const dk = luckOn() ? drink() : null, lk = dk ? ` Clover: +${luckTotal()}% luck from ${drinksActive().length} drink${drinksActive().length === 1 ? '' : 's'}.` : '';
     jtoast((a.length ? `My mods: ${a.map(m => `${ANGLES[m].n} (${ANGLES[m].d.replace(/\.$/, '')})`).join('. ')}.` : 'No mods yet. Every floor, you get to plug one into me.') + lk);
   };
   if (k) { k.addEventListener('click', tell); k.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') tell(e); }); }
@@ -9465,7 +9467,7 @@ function jxPanelHTML() {
     return `<div class="jxm off"><div class="jxh"><b>${p[2]}</b><span class="jxtg">needs ${ANGLES[miss].n}</span></div><p>${p[3]}</p></div>`;
   }).join('');
   const dk = drink(), lk = fx.luck || {};
-  const luck = (dk || lk.uses) ? `<div class="jxm"><div class="jxh"><b>☘ Clover</b><span class="jxtg" style="color:#8af09a">luck</span></div><p>${dk ? `${dk.name}: +${dk.luck}% luck, ${dk.left} round${dk.left === 1 ? '' : 's'} left.` : 'No drink working right now.'}</p><p class="jxf">${lk.uses ? `<b class="pos">${lk.uses} bet${lk.uses === 1 ? '' : 's'} luck turned into a win${lk.chips > 0 ? ` · +${n0(lk.chips)} chips` : ''}</b>` : '<i>No lucky wins yet this run.</i>'}</p></div>` : '';
+  const luck = (dk || lk.uses) ? `<div class="jxm"><div class="jxh"><b>☘ Clover</b><span class="jxtg" style="color:#8af09a">luck</span></div><p>${dk ? `${drinksActive().map(d => `${d.name} +${d.luck}% (${d.left} round${d.left === 1 ? '' : 's'})`).join(', ')}: <b>+${luckTotal()}% luck</b> in all.` : 'No drink working right now.'}</p><p class="jxf">${lk.uses ? `<b class="pos">${lk.uses} bet${lk.uses === 1 ? '' : 's'} luck turned into a win${lk.chips > 0 ? ` · +${n0(lk.chips)} chips` : ''}</b>` : '<i>No lucky wins yet this run.</i>'}</p></div>` : '';
   return `<div class="jxbox"><div class="zig"></div>
     <div class="jxtop"><span class="jxface"></span><div><h2>Jeremiah's mods</h2><small>Floor ${FLOOR + 1} · ${A.length} mod${A.length === 1 ? '' : 's'} plugged in</small></div></div>
     ${A.length ? `<p class="jxsum">${sum.length ? `This run: <b>${sum.join(' · ')}</b>` : 'Nothing has kicked in yet this run.'}${best ? `<br>Doing the most: <b>${bestName}</b>` : ''}</p>` : '<p class="jxsum">No mods yet. Every floor, you get to plug one into me.</p>'}
@@ -9524,7 +9526,7 @@ function cheatFail(k) {
    You see the real result; a little sparkle after the reveal says luck had a hand in it. Tables listed in LUCK_CAUSE
    work this way; the rest keep the older flip until they get theirs. */
 const LUCK_CAUSE = new Set(['rl', 'cr', 'ou', 'ch', 'ca', 'hr', 'slot', 'ba']);
-const luckPct = () => { const dk = drink(); return dk && dk.luck > 0 ? dk.luck / 100 : 0; };
+const luckPct = () => luckTotal() / 100;   // every drink you have going counts
 const roll2 = () => [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
 const DICE2 = []; for (let i = 1; i <= 6; i++) for (let j = 1; j <= 6; j++) DICE2.push([[i, j], 1]);
 const DICE3 = []; for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 6; c++) DICE3.push([[a, b, c], 1]);
@@ -9563,6 +9565,56 @@ const baWL = () => { let w = 0, l = 0; for (const [k, pr] of [['p', .4462], ['b'
     if (saved && saved === mode && d && d.net > 0) { const q = typeof fxPos === 'function' ? fxPos() : player; popText(q.x, q.y - 40, 'LUCKY', '#8af09a'); mfx('luck', { uses: 1 }); }
     return r;
   };
+}
+
+/* ---------- stacking drinks: order while one is working and their luck adds up ----------
+   Each drink keeps its own rounds. Before the bartender pours, every drink you already have going adds a 25% chance
+   they cut you off for the rest of the floor (no charge; the drinks you have keep working). The newest drink is the
+   one in your hand (its side effect applies); the older ones wait in S.stack. */
+const drinksActive = () => S ? [S.drink, ...(S.stack || [])].filter(d => d && d.left > 0) : [];
+const luckTotal = () => drinksActive().reduce((a, d) => a + (d.luck || 0), 0);
+const cutChance = n => Math.min(.9, n * .25);
+function drinkPromote() {   // the newest drink ran out: the next one down the stack becomes the one in your hand
+  if (!S) return; S.stack = (S.stack || []).filter(d => d && d.left > 0);
+  if (!(S.drink && S.drink.left > 0) && S.stack.length) S.drink = S.stack.pop();
+}
+{
+  const _orderDrinkAU = orderDrink;
+  orderDrink = function (i) {
+    if (!S) return;
+    if (S.cutF === FLOOR) return toast(`${BARS[FLOOR].who}: "You're cut off, friend. Water only."`);
+    const active = drinksActive(), pc = cutChance(active.length);
+    if (S.chips >= drinkPrice(i) && (S.buzz || 0) < 85 && pc > 0 && Math.random() < pc) {
+      S.cutF = FLOOR; sfx('lose'); buzz();
+      jtoast(`${BARS[FLOOR].who} takes one look at you and pours water. You're cut off for this floor. The drinks you've got keep working.`, 'bad');
+      hud(); if (mode === 'bar') renderSheet(); return;
+    }
+    const prev = S.drink, r = _orderDrinkAU.apply(this, arguments);
+    if (prev && S.drink && S.drink !== prev && prev.left > 0) { (S.stack = S.stack || []).push(prev); if (mode === 'bar') renderSheet(); }
+    return r;
+  };
+  // every drink in the stack burns a round too
+  const _roundFxAU = roundFx;
+  roundFx = function (d) {
+    const r = _roundFxAU.apply(this, arguments);
+    if (S && d && d.net && S.stack && S.stack.length) {
+      for (const k of S.stack) if (k.left > 0) { k.left--; if (k.left <= 0) setTimeout(() => toast(`The ${k.name.toLowerCase()} wears off.`), 700); }
+    }
+    drinkPromote();
+    return r;
+  };
+  const _fxUpdateAU = fxUpdate;
+  fxUpdate = function () { const r = _fxUpdateAU.apply(this, arguments); if (S && S.stack && S.stack.length && !(S.drink && S.drink.left > 0)) drinkPromote(); return r; };
+  const _enterFloorAU = enterFloor;
+  enterFloor = function () { if (S) { S.stack = []; S.cutF = -1; } return _enterFloorAU.apply(this, arguments); };
+}
+// the bar's "drinking now" line: every drink going, the total, and the odds of getting cut off for the next one
+function barNow() {
+  const a = drinksActive(); if (!a.length) return '';
+  const list = a.map(d => `<b>${d.name}</b> +${d.luck}% (${d.left} round${d.left === 1 ? '' : 's'})`).join(', ');
+  const pc = Math.round(cutChance(a.length) * 100);
+  return `<p class="drnow">Drinking: ${list}. <b>+${luckTotal()}% luck</b> in all.</p>` +
+    (S.cutF === FLOOR ? '' : `<p class="note cutp">Stack another and there's a <b>${pc}%</b> chance ${BARS[FLOOR].who} cuts you off for this floor.</p>`);
 }
 
 /* ---------- boot ---------- */
