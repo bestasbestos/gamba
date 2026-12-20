@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.73.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.74.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -1701,7 +1701,7 @@ function slotAct(a, btn) {
     } else if (S.items.pity > 0 && (S.dry || 0) >= 10) {
       const cherry = STRIPS.map(st => { const o = []; st.forEach((s, j) => s === 0 && o.push(j)); return o[Math.floor(Math.random() * o.length)]; });
       targets = [cherry[0], cherry[1], Math.floor(Math.random() * 20)]; toast('Pity timer. The machine feels sorry for you.', 'good');
-    } else targets = [0, 1, 2].map(() => Math.floor(Math.random() * 20));
+    } else targets = luckDraw(() => [0, 1, 2].map(() => Math.floor(Math.random() * 20)), slotNet, slotSpace());
     slot.phase = 'spin'; sfx('reel', 1.6);
     slotAnim(targets, [.9, 1.25, 1.6], () => {
       if (slot.armed && S.items.clip > 0 && slot.keyUsed < 0) {
@@ -1988,7 +1988,7 @@ function crAct(a, btn) {
       const bf = cheatFail('dice'); let best = bf ? 1e9 : -1e9, opts = [];
       for (let i = 1; i <= 6; i++) for (let j = 1; j <= 6; j++) { const n = crEval(cr.bets, cr.point, i + j).net; if (bf ? n < best : n > best) { best = n; opts = [[i, j]]; } else if (n === best) opts.push([i, j]); }
       d = opts[Math.floor(Math.random() * opts.length)]; cr.cheat = watchers('cr'); sfx('sleeve');
-    } else { d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; cr.cheat = null; }
+    } else { d = luckDraw(roll2, dd => crEval(cr.bets, cr.point, dd[0] + dd[1]).net, DICE2); cr.cheat = null; }
     cr.rolling = true; cr.anim = { t: 0, dur: 1.1, d }; cr.msg = ''; sfx('dice');
   }
   hud(); renderSheet();
@@ -2070,7 +2070,7 @@ function hrAct(a, btn) {
       win = +Object.entries(hr.bets).sort((p, q) => q[1] * (hr.odds[q[0]] + 1) - p[1] * (hr.odds[p[0]] + 1))[0][0]; hr.cheat = watchers('hr'); sfx('sleeve');
       if (cheatFail('tonic')) { const free = [0, 1, 2, 3, 4, 5].filter(i => !hr.bets[i]); win = free.length ? free[Math.floor(Math.random() * free.length)] : (win + 1) % 6; }
     } else {
-      hr.cheat = null; const w = hr.odds.map(o => 1 / (o + 1)), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot; win = 0; for (let i = 0; i < 6; i++) { r -= w[i]; if (r <= 0) { win = i; break; } }
+      hr.cheat = null; win = luckDraw(hrPick, hrNet, hr.odds.map((o, i) => [i, 1 / (o + 1)]));
       if (S.items.trust > 0) { if (Math.random() < .7) win = hr.tip; else if (win === hr.tip) win = (hr.tip + 1 + Math.floor(Math.random() * 5)) % 6; }
     }
     const T = HORSES.map((_, i) => i === win ? 5.2 : 5.45 + Math.random() * 1.1);
@@ -3221,7 +3221,7 @@ GAMES.ou = {
   update(dt) {
     if (!OU.rolling) return; OU.t += dt;
     if (OU.t < .9) { if (mode === 'ou' && Math.floor(OU.t * 12) !== Math.floor((OU.t - dt) * 12)) { OU.dice = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; const el = $('oud'); if (el) el.innerHTML = OU.dice.map(v => dieHTML(v, 'roll')).join(''); } return; }
-    let d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], cheat = null;
+    let d = OU.armed && S.items.dice > 0 ? roll2() : luckDraw(roll2, ouNet, DICE2), cheat = null;
     if (OU.armed && S.items.dice > 0) {
       S.items.dice--; if (!S.items.dice) OU.armed = false; cheat = watchers('ou');
       const top = Object.entries(OU.bets).sort((a, b) => b[1] - a[1])[0][0], ok0 = s => top === 'u' ? s < 7 : top === 'o' ? s > 7 : s === 7, bf = cheatFail('dice'), ok = s => bf ? !ok0(s) : ok0(s);
@@ -3349,7 +3349,7 @@ GAMES.ca = {
   update(dt) {
     if (!CA.rolling) return; CA.t += dt;
     if (CA.t < 1) { if (mode === 'ca' && Math.floor(CA.t * 10) !== Math.floor((CA.t - dt) * 10)) { CA.dice = CA.dice.map(() => Math.floor(Math.random() * 6)); const el = $('cad'); if (el) { el.innerHTML = CA.dice.map(v => `<div class="sdie roll">${pixTag(CAS[v])}</div>`).join(''); paintPx(el); } } return; }
-    CA.rolling = false; CA.dice = [0, 0, 0].map(() => Math.floor(Math.random() * 6)); caWeigh();
+    CA.rolling = false; CA.dice = luckDraw(() => [0, 0, 0].map(() => Math.floor(Math.random() * 6)), caNet, DICE3); caWeigh();
     let back = 0; for (const [k, b] of Object.entries(CA.bets)) { const n = CA.dice.filter(d => d === +k).length; if (n) back += b * (n === 1 ? 2 : n === 2 ? 4 : 5); }
     const staked = this.staked(), net = back - staked; S.chips += back; CA.bets = {};
     const triple = CA.dice[0] === CA.dice[1] && CA.dice[1] === CA.dice[2];
@@ -3456,7 +3456,7 @@ GAMES.ch = {
   },
   update(dt) {
     if (CH.phase !== 'shake') return; CH.t += dt; if (CH.t < 1.3) return;
-    let d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], cheat = null;
+    let d = CH.armed && S.items.dice > 0 ? roll2() : luckDraw(roll2, chNet, DICE2), cheat = null;
     if (CH.armed && S.items.dice > 0) { S.items.dice--; if (!S.items.dice) CH.armed = false; cheat = watchers('ch'); const want = ((CH.bets.cho || 0) >= (CH.bets.han || 0) ? 0 : 1) ^ (cheatFail('dice') ? 1 : 0); for (let i = 0; i < 50 && ((d[0] + d[1]) % 2 !== want || (d[0] === 1 && d[1] === 1)); i++) d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; }
     CH.dice = d; CH.phase = 'bet'; sfx('bang');
     const s = d[0] + d[1], pin = d[0] === 1 && d[1] === 1, win = pin ? null : s % 2 ? 'han' : 'cho';
@@ -3635,7 +3635,7 @@ GAMES.ba = {
     if (a === 'baclear') this.leave();
     if (a === 'bago') {
       if (!this.staked()) { const tot = BA.last ? Object.values(BA.last).reduce((a, b) => a + b, 0) : 0; if (!tot || tot > S.chips) return toast('Tap a bet to place chips.'); S.chips -= tot; BA.bets = { ...BA.last }; }
-      BA.last = { ...BA.bets }; BA.seq = baPlan(); BA.shown = 0; BA.P = []; BA.B = []; BA.t = .3; BA.phase = 'deal'; BA.win = '';
+      BA.last = { ...BA.bets }; BA.seq = luckDraw(baPlan, baNet, null, baWL()); BA.shown = 0; BA.P = []; BA.B = []; BA.t = .3; BA.phase = 'deal'; BA.win = '';
     }
     hud(); renderSheet();
   },
@@ -3827,7 +3827,7 @@ function rlAct(a, btn) {
       const bf = cheatFail(useMag ? 'magnet' : 'cousin'); let best = bf ? 1e9 : -1, opts = []; for (let i = 0; i <= 36; i++) { const p = payout(i); if (bf ? p < best : p > best) { best = p; opts = [i]; } else if (p === best) opts.push(i); }
       n = opts[Math.floor(Math.random() * opts.length)];
       rl.cheat = watchers('rl'); if (useCous) Object.assign(rl.cheat, { mult: .35, ignoreCam: true }); sfx('magnet');
-    } else n = Math.floor(Math.random() * 37);
+    } else n = luckDraw(() => Math.floor(Math.random() * 37), i => payout(i) - sumBets(), RL_SPACE);
     const idx = WHEEL.indexOf(n), seg = Math.PI * 2 / 37;
     const w0 = rl.wheelA, w1 = w0 + Math.PI * 2 * 1.5, b1 = w1 + idx * seg + seg / 2;
     rl.anim = { t: 0, dur: 4.2, w0, w1, b0: b1 + Math.PI * 2 * 5, b1, n };
@@ -7453,7 +7453,7 @@ function drinkStats(f, i, pour) {
   else if (bad === 'slow') s = Math.max(.35, 1 - (1 - s) * (1 + .6 * p));
   else if (bad === 'heat') s = Math.min(2, 1 + (s - 1) * (1 + .6 * p));
   else if (bad === 'sway' || bad === 'blur') s = s * (1 + .5 * p);
-  return { name: d[0], glass: d[1], liq: d[2], gar: d[3], luck: Math.min(60, Math.round(d[4] * (1 + .35 * p))), rounds: d[5], abv: Math.round(d[6] * (1 + .4 * p)), bad, s, desc: d[9] };
+  return { name: d[0], glass: d[1], liq: d[2], gar: d[3], luck: Math.min(25, Math.max(1, Math.round(d[4] * (1 + .35 * p) / 3))), rounds: d[5], abv: Math.round(d[6] * (1 + .4 * p)), bad, s, desc: d[9] };
 }
 // little glass icons, drawn once
 const GLASSIMG = {};
@@ -7547,7 +7547,7 @@ const LUCKMODE = 'odds';   // 'odds': a lucky loss becomes a win of your bet · 
   roundFx = function (d) {
     const dk = drink();
     if (dk && d && d.net) {
-      if (d.net < 0 && phase === 'play' && Math.random() * 100 < dk.luck) {
+      if (d.net < 0 && phase === 'play' && !LUCK_CAUSE.has(mode) && Math.random() * 100 < dk.luck * 2) {
         const back = -d.net;
         if (LUCKMODE === 'refund') { S.chips += back; d = { ...d, net: 0 }; toast(`Lucky break! The ${dk.name.toLowerCase()} kicks in: your ${back} chips come back.`, 'good'); }
         else { S.chips += back * 2; d = { ...d, net: back, lucky: true }; toast(`Lucky! That loss turns into a win: +${back}.`, 'good'); mfx('luck', { chips: back * 2, uses: 1 }); }
@@ -7624,7 +7624,7 @@ GAMES.bar = {
     <div class="buzz"><small>Buzz</small><div class="bar"><i style="width:${bz}%"></i></div><span>${bz < 25 ? 'Sober' : bz < 50 ? 'Tipsy' : bz < 70 ? 'Buzzed' : bz < 85 ? 'Wobbly' : 'Cut off'}</span></div>
     <div class="pour"><span>Next drink: <b>${POURS[pour]}</b>${pour ? ` (luck ×${(1 + .35 * pour).toFixed(2)})` : ''}</span><button data-a="tipsrv" ${pour >= 3 || S.chips < tipPrice() ? 'disabled' : ''}>Tip the server · ${tipPrice()}</button></div>
     ${B.d.map(card).join('')}
-    <p class="note">Luck: while a drink is working, every round you'd lose has that chance to turn into a win instead. Luck tips the odds; it never guarantees a win. Tip the server and the next pour is stronger: more luck and alcohol, worse side effects. Drinks don't follow you to the next floor.</p>`;
+    <p class="note">Luck: while a drink is working, its luck adds straight onto your chance of winning, whatever you bet on. +8% luck on green: green comes up about 11% of the time instead of 3%. It never guarantees a win. Tip the server and the next pour is stronger: more luck and alcohol, worse side effects. Drinks don't follow you to the next floor.</p>`;
   },
   act(a, btn) { if (a === 'drink') orderDrink(+btn.dataset.i); else if (a === 'tipsrv') tipServer(); },
 };
@@ -8541,7 +8541,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.73.0';
+const GAMBA_VERSION = '0.74.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -8628,7 +8628,7 @@ const ANGLES = {
 };
 const PAIRS = [
   ['hothand', 'insured', 'Heater', 'Your combo multiplier goes up to 4× instead of 2.5×.'],
-  ['regular', 'courage', 'Open Tab', 'Every drink gives +10% more luck.'],
+  ['regular', 'courage', 'Open Tab', 'Every drink gives +3% more luck.'],
   ['fingers', 'coldread', 'Blind Spot', 'The shady guy\'s prices drop another 20%.'],
   ['roller', 'allin', 'Whale', 'Cash-out rates go up another 25%.'],
   ['clean', 'ghost', 'Choir Boy', 'While you\'re clean and sober, Bold wins pay 40% extra instead of 20%.'],
@@ -8689,7 +8689,7 @@ function suspMul() { return (hasA('ghost') && !carryingAny() ? .7 : 1) * (H(5) ?
     const before = S.drink, r = _orderDrinkAC.apply(this, arguments);
     if (S.drink && S.drink !== before) {
       if (hasA('regular')) { mfx('regular', { rounds: S.drink.left }); S.drink.left *= 2; S.drink.rounds *= 2; modFire('regular'); }
-      if (pairOn('Open Tab')) { S.drink.luck = Math.min(70, S.drink.luck + 10); mfx('Open Tab', { luck: 10 }); }
+      if (pairOn('Open Tab')) { S.drink.luck = Math.min(30, S.drink.luck + 3); mfx('Open Tab', { luck: 3 }); }
       if (mode === 'bar') renderSheet();
     }
     return r;
@@ -9202,7 +9202,7 @@ Object.assign(ANGLES, {
 PAIRS.push(
   ['twofor', 'camshy', 'Inside Man', 'Once per floor, a cheat makes no noise at all.'],
   ['onaroll', 'flyer', 'Jet Set', 'Every win with a combo going also adds +1% to your elevator bonus.'],
-  ['liver', 'tipper', 'House Favorite', 'Every tip adds +5% luck to the drink you\'re on.'],
+  ['liver', 'tipper', 'House Favorite', 'Every tip adds +2% luck to the drink you\'re on.'],
 );
 {
   // On a Roll and Jet Set: a win that keeps a combo going (lucky wins count; slots give back a pull instead of a bet)
@@ -9258,7 +9258,7 @@ PAIRS.push(
       const drop = b - S.susp;
       if (hasA('tipper') && drop > 0) { addSusp(-drop); modFire('tipper'); mfx('tipper', { susp: drop }); }
       const dk = drink();
-      if (pairOn('House Favorite') && dk) { dk.luck = Math.min(70, dk.luck + 5); mfx('House Favorite', { luck: 5 }); toast(`House favorite. +5% luck on your ${dk.name.toLowerCase()}.`, 'good'); }
+      if (pairOn('House Favorite') && dk) { dk.luck = Math.min(30, dk.luck + 2); mfx('House Favorite', { luck: 2 }); toast(`House favorite. +2% luck on your ${dk.name.toLowerCase()}.`, 'good'); }
     }
     return r;
   };
@@ -9465,7 +9465,7 @@ function jxPanelHTML() {
     return `<div class="jxm off"><div class="jxh"><b>${p[2]}</b><span class="jxtg">needs ${ANGLES[miss].n}</span></div><p>${p[3]}</p></div>`;
   }).join('');
   const dk = drink(), lk = fx.luck || {};
-  const luck = (dk || lk.uses) ? `<div class="jxm"><div class="jxh"><b>☘ Clover</b><span class="jxtg" style="color:#8af09a">luck</span></div><p>${dk ? `${dk.name}: +${dk.luck}% luck, ${dk.left} round${dk.left === 1 ? '' : 's'} left.` : 'No drink working right now.'}</p><p class="jxf">${lk.uses ? `<b class="pos">${lk.uses} lucky win${lk.uses === 1 ? '' : 's'} · +${n0(lk.chips || 0)} chips</b>` : '<i>No lucky wins yet this run.</i>'}</p></div>` : '';
+  const luck = (dk || lk.uses) ? `<div class="jxm"><div class="jxh"><b>☘ Clover</b><span class="jxtg" style="color:#8af09a">luck</span></div><p>${dk ? `${dk.name}: +${dk.luck}% luck, ${dk.left} round${dk.left === 1 ? '' : 's'} left.` : 'No drink working right now.'}</p><p class="jxf">${lk.uses ? `<b class="pos">${lk.uses} bet${lk.uses === 1 ? '' : 's'} luck turned into a win${lk.chips > 0 ? ` · +${n0(lk.chips)} chips` : ''}</b>` : '<i>No lucky wins yet this run.</i>'}</p></div>` : '';
   return `<div class="jxbox"><div class="zig"></div>
     <div class="jxtop"><span class="jxface"></span><div><h2>Jeremiah's mods</h2><small>Floor ${FLOOR + 1} · ${A.length} mod${A.length === 1 ? '' : 's'} plugged in</small></div></div>
     ${A.length ? `<p class="jxsum">${sum.length ? `This run: <b>${sum.join(' · ')}</b>` : 'Nothing has kicked in yet this run.'}${best ? `<br>Doing the most: <b>${bestName}</b>` : ''}</p>` : '<p class="jxsum">No mods yet. Every floor, you get to plug one into me.</p>'}
@@ -9515,6 +9515,54 @@ function cheatFail(k) {
   setTimeout(() => jtoast(`${BUSTLINE[k] || 'It backfires.'} That bet is gone, and +25 suspicion.`, 'bad'), 250);
   mfx('busts', { uses: 1 });
   return true;
+}
+
+/* ---------- luck changes the cause, not the effect ----------
+   While a drink works, its luck adds straight onto your chance of winning, whatever you bet on: +8% luck on green turns
+   2.7% into 10.7%, on red 48.6% into 56.6%. How: when the result you were about to get loses, it's redrawn just often
+   enough to land on that chance. Pushes stay pushes (a craps roll that sets the point is never turned into a seven-out).
+   You see the real result; a little sparkle after the reveal says luck had a hand in it. Tables listed in LUCK_CAUSE
+   work this way; the rest keep the older flip until they get theirs. */
+const LUCK_CAUSE = new Set(['rl', 'cr', 'ou', 'ch', 'ca', 'hr', 'slot', 'ba']);
+const luckPct = () => { const dk = drink(); return dk && dk.luck > 0 ? dk.luck / 100 : 0; };
+const roll2 = () => [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+const DICE2 = []; for (let i = 1; i <= 6; i++) for (let j = 1; j <= 6; j++) DICE2.push([[i, j], 1]);
+const DICE3 = []; for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 6; c++) DICE3.push([[a, b, c], 1]);
+const RL_SPACE = Array.from({ length: 37 }, (_, i) => [i, 1]);
+let SLOT_SPACE = null;
+const slotSpace = () => { if (!SLOT_SPACE) { SLOT_SPACE = []; for (let a = 0; a < 20; a++) for (let b = 0; b < 20; b++) for (let c = 0; c < 20; c++) SLOT_SPACE.push([[a, b, c], 1]); } return SLOT_SPACE; };
+// space: [[outcome, weight], ...] for exact odds; wl: {w, l} when the odds are known another way
+function luckDraw(draw, netOf, space, wl) {
+  const L = luckPct(), o0 = draw();
+  if (!L || !S || phase !== 'play') return o0;
+  let w = 0, l = 0;
+  if (wl) ({ w, l } = wl);
+  else { let tot = 0; for (const [o, wt] of space) { const n = netOf(o); tot += wt; if (n > 0) w += wt; else if (n < 0) l += wt; } w /= tot; l /= tot; }
+  if (w <= 0 || l <= 0) return o0;
+  const P = Math.min(1, w + L), q = P >= w + l ? 1 : Math.min(1, (1 - w / P) / l);
+  let o = o0, n = 0;
+  while (netOf(o) < 0 && Math.random() < q && n++ < 300) o = draw();
+  if (netOf(o0) < 0 && netOf(o) > 0) S.luckSave = mode;   // shown after the reveal, in roundFx
+  return o;
+}
+// the per-table money math for a result, with the bets on the table right now
+const ouNet = d => { const s = d[0] + d[1], b = OU.bets; let back = 0; if (s < 7 && b.u) back += Math.floor(b.u * 7 / 3); if (s > 7 && b.o) back += Math.floor(b.o * 7 / 3); if (s === 7 && b.s) back += b.s * 6; return back - GAMES.ou.staked(); };
+const chNet = d => { const s = d[0] + d[1], pin = d[0] === 1 && d[1] === 1, win = pin ? null : s % 2 ? 'han' : 'cho'; return (win && CH.bets[win] ? CH.bets[win] * 2 : 0) - GAMES.ch.staked(); };
+const caNet = dice => { let back = 0; for (const [k, b] of Object.entries(CA.bets)) { const n = dice.filter(d => d === +k).length; if (n) back += b * (n === 1 ? 2 : n === 2 ? 4 : 5); } return back - GAMES.ca.staked(); };
+const hrPick = () => { const w = hr.odds.map(o => 1 / (o + 1)), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot; for (let i = 0; i < 6; i++) { r -= w[i]; if (r <= 0) return i; } return 5; };
+const hrNet = i => (hr.bets[i] || 0) * (hr.odds[i] + 1) - hrSum();
+const slotNet = t => slot.bet * slotEval(t.map((p, r) => STRIPS[r][p])) - slot.bet;
+const baBack = (win, B) => win === 't' ? (B.t || 0) * 9 + (B.p || 0) + (B.b || 0) : win === 'p' ? (B.p || 0) * 2 : (B.b || 0) + Math.floor((B.b || 0) * (S.items.commish > 0 ? 1 : .95));
+const baNet = seq => { const P = seq.filter(x => x[0] === 'P').map(x => x[1]), Bc = seq.filter(x => x[0] === 'B').map(x => x[1]), p = btot(P), b = btot(Bc); return baBack(p > b ? 'p' : b > p ? 'b' : 't', BA.bets) - GAMES.ba.staked(); };
+const baWL = () => { let w = 0, l = 0; for (const [k, pr] of [['p', .4462], ['b', .4586], ['t', .0952]]) { const n = baBack(k, BA.bets) - GAMES.ba.staked(); if (n > 0) w += pr; else if (n < 0) l += pr; } return { w, l }; };
+{
+  const _roundFxAT = roundFx;
+  roundFx = function (d) {
+    const saved = S && S.luckSave; if (S) S.luckSave = null;
+    const r = _roundFxAT.apply(this, arguments);
+    if (saved && saved === mode && d && d.net > 0) { const q = typeof fxPos === 'function' ? fxPos() : player; popText(q.x, q.y - 40, 'LUCKY', '#8af09a'); mfx('luck', { uses: 1 }); }
+    return r;
+  };
 }
 
 /* ---------- boot ---------- */
