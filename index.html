@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.82.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.83.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -8009,6 +8009,15 @@ const nxR = pb => TCH[(pb + 1) % 8].r;
 // a diatonic third below, for the second sax
 const C_MAJ = [0, 2, 4, 5, 7, 9, 11];
 function third(m) { const pc = ((m % 12) + 12) % 12; let i = C_MAJ.indexOf(pc); if (i < 0) return m - 3; const j = (i + 5) % 7; let n = m - ((pc - C_MAJ[j] + 12) % 12); if (n === m) n -= 12; return n; }
+// what the tune is holding at this step: the last note that started at or before it and hasn't ended yet
+function melAt(pb, e) { for (let back = 0; back < 32; back++) { const st = pb * 16 + e - back; if (st < 0) break; const n = MEL[st >> 4][st & 15]; if (n) return back < n[1] ? n[0] : null; } return null; }
+// the chord as a plain triad (root, third, fifth), the way a cantina guitar or a horn section plays it
+function triadPcs(ch) { const th = ch.v.map(x => ((x - ch.r) % 12 + 12) % 12).find(i => i === 3 || i === 4) || 4; return [0, th, 7].map(i => (ch.r + i) % 12); }
+const semi = (a, b) => { const iv = ((a - b) % 12 + 12) % 12; return iv === 1 || iv === 11; };
+// a triad voiced between lo and hi, leaving out any note a half step from what the tune (and its harmony) is holding
+function voiceTriad(ch, lo, hi, avoid) { const pcs = triadPcs(ch), out = []; for (let m = lo; m <= hi; m++) if (pcs.includes(m % 12) && !avoid.some(x => x != null && semi(m, x))) out.push(m); return out; }
+// a harmony under the tune that fits the chord: a chord tone a third or a fourth below; if nothing fits, no harmony on that note
+function harmUnder(n, ch) { const pcs = triadPcs(ch); for (const iv of [3, 4, 5]) { const h = n - iv; if (pcs.includes(((h % 12) + 12) % 12)) return h; } const d = third(n); return pcs.some(x => semi(d, x)) ? null : d; }
 // sax solo: a seeded improviser so every pass of the solo is the same "take"
 function mzRng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const SOLO_R = [[[0, 3], [3, 1], [4, 2], [6, 2], [8, 4], [12, 2], [14, 2]], [[0, 2], [2, 2], [4, 1], [5, 1], [6, 2], [10, 2], [12, 4]], [[0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [6, 2], [8, 1], [9, 1], [10, 2], [12, 4]], [[0, 6], [6, 2], [8, 2], [10, 2], [12, 2], [14, 2]], [[2, 2], [4, 2], [6, 1], [7, 1], [8, 4], [12, 1], [13, 1], [14, 2]]];
@@ -8143,11 +8152,12 @@ const FLR = [
     // two mariachi trumpets in thirds, violins joining for the second half. On a streak: a fast rumba with the whole band and a grito
     name: 'Paso del Sol', sub: 'Border-town cantina: rasgueado guitar, guitarrón, mariachi trumpets and violins. Fast rumba on a streak', gain: 1.5,
     lo(t, e, pb, lv, E) {   // a slow rumba
-      const ch = TCH[pb % 8], m = MEL[pb][e], up = [ch.r + 12, ...ch.v.slice(0, 3), ch.t[1]].sort((x, y) => x - y);
+      const ch = TCH[pb % 8], m = MEL[pb][e], ml = melAt(pb, e), mh = ml != null ? harmUnder(ml - 12, ch) : null, up = voiceTriad(ch, 52, 70, [ml, mh]);
       if (e === 0 || e === 10) cajon(t, .45, 0); if (e === 4 || e === 12) cajon(t, .26, 1);
       if (e === 4 || e === 12) palmas(t, .06); else if (lv && e % 4 === 2) palmas(t, .02);
       // the guitarrón: root on one, the fifth on three, a pickup back home when it's busy
-      if (e === 0) guitarron(ch.r, t, .5, E * 7); if (e === 8) guitarron(ch.r + 7, t, .42, E * 5.5); if (lv && e === 14) guitarron(ch.r + 12, t, .3, E * 1.6);
+      const bs = x => ml != null && semi(x, ml) ? x + 7 - (x + 7 - ch.r >= 12 ? 12 : 0) : x;   // dodge a half step against the tune
+      if (e === 0) guitarron(bs(ch.r), t, .5, E * 7); if (e === 8) guitarron(bs(ch.r + 7), t, .42, E * 5.5); if (lv && e === 14) guitarron(ch.r + 12, t, .3, E * 1.6);
       // the strummer: a rolled rasgueado on the one, light strums on the 3-3-2, a tap on the backbeat,
       // and a full rasgueado with castanets rolling into every new phrase
       if (pb % 4 === 3 && e === 12) { rasgRoll(up, t, E * 4, .085); castanets(t + E * 2, .04, 3, E / 2); }
@@ -8158,21 +8168,21 @@ const FLR = [
         else if (e === 4 || e === 12) golpe(up, t, .05);
       }
       // the tune: two mariachi trumpets in thirds, warm, vibrato on the long notes; violins join for the second half
-      if (m) { const n = m[0] - 12; trumpet(n, t, m[1] * E * .94, .058); trumpet(third(n), t + .006, m[1] * E * .92, .038);
+      if (m) { const n = m[0] - 12; trumpet(n, t, m[1] * E * .94, .058); const h = harmUnder(n, ch); if (h != null) trumpet(h, t + .006, m[1] * E * .92, .038);
         if (pb >= 8) violins(m[0], t, m[1] * E * .98, .032); }
       // a soft grito to open the second half
       if (pb === 8 && e === 0) grito(t, .045);
     },
     hi(t, e, pb, E) {       // a fast rumba: the whole band
-      const ch = TCH[pb % 8], m = MEL[pb][e], up = [ch.r + 12, ...ch.v.slice(0, 3), ch.t[1]].sort((x, y) => x - y);
+      const ch = TCH[pb % 8], m = MEL[pb][e], ml = melAt(pb, e), mh = ml != null ? harmUnder(ml - 12, ch) : null, up = voiceTriad(ch, 52, 70, [ml, mh]);
       if (e === 0 || e === 3 || e === 8 || e === 11) cajon(t, e % 8 === 0 ? .6 : .4, 0); if (e === 4 || e === 12) cajon(t, .45, 1);
       if (e === 4 || e === 12) palmas(t, .09); else if (e % 2 === 0) palmas(t, .03);
       // the strum: a rolled rasgueado on the one, strums on the 3-3-2, a slap on the backbeat
       if (e === 0) rasg(up, t, .18); else if (e === 6 || e === 8 || e === 14) vstrum(up, t, .1, e === 14); else if (e === 4 || e === 12) golpe(up, t, .12);
       // the guitarrón walks: root, fifth, octave, fifth
-      if (e % 4 === 0) guitarron([ch.r, ch.r + 7, ch.r + 12, ch.r + 7][e >> 2], t, e ? .4 : .5, E * 3.4);
+      if (e % 4 === 0) { let b = [ch.r, ch.r + 7, ch.r + 12, ch.r + 7][e >> 2]; if (ml != null && semi(b, ml)) b = b % 12 === ch.r % 12 ? b + 7 : b - 7; guitarron(b, t, e ? .4 : .5, E * 3.4); }
       // the tune: the trumpets in thirds up front, the violins an octave above them on the second half
-      if (m) { const n = m[0] - 12; trumpet(n, t, m[1] * E * .92, .075); trumpet(third(n), t + .006, m[1] * E * .9, .05);
+      if (m) { const n = m[0] - 12; trumpet(n, t, m[1] * E * .92, .075); const h = harmUnder(n, ch); if (h != null) trumpet(h, t + .006, m[1] * E * .9, .05);
         if (pb >= 8) violins(m[0], t, m[1] * E * .97, .045); }
       // a grito kicks off every eight bars; castanets and a rasgueado roll into every new phrase
       if (e === 0 && pb % 8 === 0) grito(t + E * .5, .06);
@@ -8278,7 +8288,7 @@ const FLR = [
       else if (pb >= 8 && e === 12 && !MEL[pb][12] && pb % 2) sax(ch.v[3], t, E * 2, .04);
     },
     hi(t, e, pb, E) {   // calm and swinging: no bass, the sax carries the tune, the band stays out of its way
-      const ch = TCH[pb % 8], m = MEL[pb][e];
+      const ch = TCH[pb % 8], m = MEL[pb][e], ml = melAt(pb, e), sl = ml != null ? ml - 12 : null, sh = sl != null && pb >= 8 ? harmUnder(sl, ch) : null;
       // drums: the ride goes "ding, ding-da-ding", the hi-hat closes on two and four, a light kick on one and three
       if (e % 4 === 0 || e === 6 || e === 14) ride(t, e % 4 === 0 ? .032 : .022);
       if (e === 4 || e === 12) hat(t, .026);
@@ -8286,12 +8296,12 @@ const FLR = [
       if (pb % 8 === 7 && e >= 12) tom(t, 190 - (e - 12) * 24, .08);
       if (e === 0 && pb % 8 === 0) crash(t, .04);
       // the piano: one soft chord a bar
-      if (e === 0) ch.v.forEach(n => ep(n, t, E * 6, .032));
+      if (e === 0 || e === 8) voiceTriad(ch, 53, 67, [sl, sh]).forEach(n => ep(n, t, E * 3, .03));
       // the horns: a fanfare to open each eight bars, one hit to close each four
-      if (e === 0 && pb % 8 === 0) ch.t.forEach(n => hoennHorn(n, t, E * 4, .024));
-      if (pb % 4 === 3 && e === 8) ch.t.forEach(n => hoennHorn(n, t, E * 3, .02));
+      if (e === 0 && pb % 8 === 0) voiceTriad(ch, 60, 72, [sl, sh]).slice(-3).forEach(n => hoennHorn(n, t, E * 4, .024));
+      if (pb % 4 === 3 && e === 8) voiceTriad(ch, 60, 72, [sl, sh]).slice(-3).forEach(n => hoennHorn(n, t, E * 3, .02));
       // the sax: the tune all the way through, a second sax a third below it on the second half
-      if (m) { sax(m[0] - 12, t, m[1] * E * .95, .18); if (pb >= 8) sax(third(m[0] - 12), t + .01, m[1] * E * .93, .095); }
+      if (m) { sax(m[0] - 12, t, m[1] * E * .95, .18); if (pb >= 8) { const h = harmUnder(m[0] - 12, ch); if (h != null) sax(h, t + .01, m[1] * E * .93, .095); } }
     } },
 ];
 const RM_CHANT = { 8: [[57, 'o', 0, 6], [55, 'a', 6, 2], [57, 'a', 8, 4], [52, 'o', 12, 4]], 10: [[55, 'a', 0, 4], [52, 'o', 4, 4], [59, 'e', 8, 8]], 12: [[57, 'o', 0, 4], [60, 'a', 4, 4], [62, 'a', 8, 4], [57, 'o', 12, 4]], 14: [[60, 'a', 0, 6], [55, 'o', 6, 2], [52, 'o', 8, 8]] };
@@ -8608,7 +8618,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.82.0';
+const GAMBA_VERSION = '0.83.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
