@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.85.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.86.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -7881,6 +7881,14 @@ const tick = (t, v) => nz(t, .012, v, 'highpass', 9500);
 const crackle = (t, E) => { if (Math.random() < .35) nz(t + Math.random() * E, .004, .008 + Math.random() * .02, 'highpass', 2500); };
 
 /* ---------- the campfire: one big drum with many sticks, rattles, the fire itself ---------- */
+// a deep bass drum that still comes through small speakers: a low boom with an overtone and a felt-beater thud. p raises the pitch
+function deepDrum(t, v, p = 1) {
+  const a = AU.ctx, s = mzOsc('sine', 88 * p, t, t + 1.1), h = mzOsc('triangle', 176 * p, t, t + .5), g = a.createGain(), gh = a.createGain();
+  s.frequency.exponentialRampToValueAtTime(40 * p, t + .35); h.frequency.exponentialRampToValueAtTime(80 * p, t + .3);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .95); gh.gain.setValueAtTime(v * .35, t); gh.gain.exponentialRampToValueAtTime(.001, t + .4);
+  s.connect(g); h.connect(gh); g.connect(mzO()); gh.connect(mzO()); mzSend(g, .22);
+  nz(t, .09, v * .5, 'lowpass', 520 * p, .8); nz(t, .02, v * .18, 'bandpass', 1400, 1); duck(t, .25);
+}
 function bigDrum(t, v) {
   const a = AU.ctx, s = mzOsc('sine', 80, t, t + .75), g = a.createGain();
   s.frequency.exponentialRampToValueAtTime(47, t + .28); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .65); s.connect(g); g.connect(mzO()); mzSend(g, .3);
@@ -8117,7 +8125,9 @@ const FLR = [
     },
     hi(t, e, pb, E) {
       const ch = TCH[pb % 8], m = MEL[pb][e];
-      hiBase(t, e, pb, E, { kit: 'pow', noLead: 1, noArp: 1, stabs: 0 });
+      // the deep bass drum is the only drum, on every beat: beat one a little higher and stronger, two to four softer
+      if (e % 4 === 0) deepDrum(t, e === 0 ? .72 : .42, e === 0 ? 1.2 : 1);
+      if (e % 2 === 0) fbass(ch.r + 12 + (e % 4 === 2 ? 12 : 0), t, E * 1.5, .15);
       if (e % 2 === 0) rattle(t, .035);
       // the lead singer: high, strong vocables on the theme, the circle answering an octave down
       if (m) { const vw = ['e', 'a', 'e', 'o'][(e >> 2) % 4]; voice(m[0] - 12, t, m[1] * E * .95, .13, vw, { n: 3, atk: .03 }); shaku(m[0], t, m[1] * E * .9, .03); }
@@ -8619,7 +8629,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.85.0';
+const GAMBA_VERSION = '0.86.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
