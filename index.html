@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.66.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.67.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -8492,7 +8492,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.66.0';
+const GAMBA_VERSION = '0.67.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -8573,15 +8573,16 @@ const ANGLES = {
   coldread: { n: 'Cold Read', t: 'Camera', d: 'The camera sweeps 30% slower. More time to deal and cheat.' },
   roller: { n: 'High Roller', t: 'Elevator', d: 'Every big win adds +3% to your elevator bonus.' },
   allin: { n: 'All In', t: 'Elevator', d: 'Goals are 15% higher. Cash-out rates are 20% higher.' },
-  clean: { n: 'Clean Hands', t: 'Stealth', d: 'Clear a floor under 25% suspicion: +10% elevator bonus.' },
-  ghost: { n: 'Ghost', t: 'Stealth', d: 'You gain 20% less suspicion. Wins pay 10% less.' },
+  // v0.67.0: the clean build's engine and safety only work while you're clean, so they don't double as cheater mods
+  clean: { n: 'Clean Hands', t: 'Stealth', d: 'While you\'re sober and haven\'t cheated this floor, wins pay 20% more.' },
+  ghost: { n: 'Ghost', t: 'Stealth', d: 'While you carry no cheats, you gain 30% less suspicion.' },
 };
 const PAIRS = [
   ['hothand', 'insured', 'Heater', 'Your combo multiplier goes up to 4× instead of 2.5×.'],
   ['regular', 'courage', 'Open Tab', 'Every drink gives +10% more luck.'],
   ['fingers', 'coldread', 'Blind Spot', 'The shady guy\'s prices drop another 20%.'],
   ['roller', 'allin', 'Whale', 'Cash-out rates go up another 25%.'],
-  ['clean', 'ghost', 'Choir Boy', 'You gain another 20% less suspicion, and Clean Hands pays +20%.'],
+  ['clean', 'ghost', 'Choir Boy', 'While you\'re clean and sober, Bold wins pay 40% extra instead of 20%.'],
 ];
 const hasA = k => !!(S && S.angles && S.angles.includes(k));
 const pairOn = n => PAIRS.some(p => p[2] === n && hasA(p[0]) && hasA(p[1]));
@@ -8608,7 +8609,9 @@ function comboCap() { let c = pairOn('Heater') ? 4 : 2.5; if (H(8)) c = 1 + (c -
 function camSpd() { return (hasA('coldread') ? .7 : 1) * (H(2) ? 1.25 : 1); }
 function priceMul() { return (hasA('fingers') ? .7 : 1) * (pairOn('Blind Spot') ? .8 : 1) * (H(3) ? 1.25 : 1); }
 function cashMul() { return (hasA('allin') ? 1.2 : 1) * (pairOn('Whale') ? 1.25 : 1) * (H(7) ? .9 : 1) * (1 + heatN() * .1); }
-function suspMul() { return (hasA('ghost') ? .8 : 1) * (pairOn('Choir Boy') ? .8 : 1) * (H(5) ? 1.15 : 1); }
+// clean right now: sober, and no cheat used on this floor
+const cleanNow = () => !(S && ((S.cheats || 0) > 0 || (S.drink && S.drink.left > 0)));
+function suspMul() { return (hasA('ghost') && !carryingAny() ? .7 : 1) * (H(5) ? 1.15 : 1); }
 {
   const _goalNowAC = goalNow;
   goalNow = function () { const g = _goalNowAC.apply(this, arguments); return Math.round(g * (hasA('allin') ? 1.15 : 1) * (H(1) ? 1.15 : 1) / 50) * 50; };
@@ -8625,7 +8628,7 @@ function suspMul() { return (hasA('ghost') ? .8 : 1) * (pairOn('Choir Boy') ? .8
     if (d.net > 0) {
       let add = 0;
       if (hasA('courage') && S.drink && S.drink.left > 0) { add += d.net * .25; modFire('courage'); }
-      if (hasA('ghost')) add -= d.net * .1;
+      if (hasA('clean') && cleanNow()) { add += d.net * .2; modFire('clean'); }
       add = Math.round(add);
       if (add) { S.chips = Math.max(0, S.chips + add); d = Object.assign({}, d, { net: Math.max(1, d.net + add) }); }
       if (hasA('roller') && d.net >= FL().big) { S.bonus = (S.bonus || 0) + 3; modFire('roller'); const q = p(); popText(q.x, q.y - 12, '+3% ELEVATOR', '#ffd25a'); }
@@ -8644,7 +8647,6 @@ function suspMul() { return (hasA('ghost') ? .8 : 1) * (pairOn('Choir Boy') ? .8
   };
   const _floorClearedAC = floorCleared;
   floorCleared = function () {
-    if (S && hasA('clean') && S.susp < 25) { const b = pairOn('Choir Boy') ? 20 : 10; S.bonus = (S.bonus || 0) + b; modFire('clean'); setTimeout(() => toast(`Clean hands. +${b}% elevator bonus.`, 'good'), 300); }
     return _floorClearedAC.apply(this, arguments);
   };
   const _newRunAC = newRun;
@@ -9007,7 +9009,7 @@ function modFire(k) {
   const _roundFxAG = roundFx;
   roundFx = function (d) { const r = _roundFxAG.apply(this, arguments); if (S && d && d.net > 0 && hasA('hothand') && S.streak === 2) modFire('hothand'); return r; };
   const _addSuspAG = addSusp;
-  addSusp = function (n) { if (S && n > 0 && hasA('ghost')) modFire('ghost'); return _addSuspAG.apply(this, arguments); };
+  addSusp = function (n) { if (S && n > 0 && hasA('ghost') && !carryingAny()) modFire('ghost'); return _addSuspAG.apply(this, arguments); };
   const _enterFloorAG = enterFloor;
   enterFloor = function (f) { const r = _enterFloorAG.apply(this, arguments); jxIcons(); if (S && hasA('coldread')) setTimeout(() => { if (S && phase === 'play') modFire('coldread'); }, 7000); return r; };
   const _floorClearedAG = floorCleared;
@@ -9204,6 +9206,16 @@ PAIRS.push(
       const dk = drink();
       if (pairOn('House Favorite') && dk) { dk.luck = Math.min(70, dk.luck + 5); toast(`House favorite. +5% luck on your ${dk.name.toLowerCase()}.`, 'good'); }
     }
+    return r;
+  };
+}
+{
+  // Choir Boy: while clean and sober, a Bold win's extra 20% doubles to 40%
+  const _roundFxAO = roundFx;
+  roundFx = function (d) {
+    const bold = S && d && d.net > 0 && d.net >= Math.max(1, S.chips - d.net) * .25;
+    const r = _roundFxAO.apply(this, arguments);
+    if (bold && phase === 'play' && pairOn('Choir Boy') && cleanNow()) { const x = Math.round(d.net * .2); if (x > 0) { S.chips += x; hud(); modFire('clean'); } }
     return r;
   };
 }
