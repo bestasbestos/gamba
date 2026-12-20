@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.78.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.79.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -7833,6 +7833,19 @@ function gtr(m, t, d, v, o = {}) {
   [1, 1.4983].forEach((k, i) => { const s = mzOsc('sawtooth', f * k, t, end + .2); s.detune.value = i * 4 - 2; s.connect(lp); });
   lp.connect(g); mzEnv(g.gain, t, .003, v, o.mute ? 0 : .05, o.mute ? .25 : .7, o.mute ? .04 : .4, end, .05); g.connect(MZ.N.amp.in);
 }
+// a bright GBA-era horn section: a quick filter "blat" on the attack, a scoop up into the note, vibrato when it's held
+function hoennHorn(m, t, d, v) {
+  const a = AU.ctx, f = mtof(m), end = t + d, lp = a.createBiquadFilter(), g = a.createGain(), sg = a.createGain();
+  lp.type = 'lowpass'; lp.Q.value = 2.2; lp.frequency.setValueAtTime(700, t); lp.frequency.exponentialRampToValueAtTime(4200, t + .05); lp.frequency.exponentialRampToValueAtTime(2400, t + .18);
+  const s1 = mzOsc('sawtooth', f, t, end + .2), s2 = mzOsc('square', f, t, end + .2); s2.detune.value = 6; sg.gain.value = .45; s2.connect(sg); sg.connect(lp); s1.connect(lp);
+  for (const s of [s1, s2]) { s.frequency.setValueAtTime(f * Math.pow(2, -1.5 / 12), t); s.frequency.exponentialRampToValueAtTime(f, t + .045); if (d > .3) mzVib(s, f, t + .2, end, .01, 6); }
+  lp.connect(g); mzEnv(g.gain, t, .012, v, .04, .8, .25, end, .07); g.connect(mzO()); mzSend(g, .28);
+}
+// a finger snap: a bright click with a little pop under it
+function snap(t, v) {
+  nz(t, .018, v, 'bandpass', 2900, 2.2, { rv: .22 }); nz(t + .002, .01, v * .6, 'highpass', 5000, .7);
+  const s = mzOsc('sine', 1650, t, t + .04), g = AU.ctx.createGain(); g.gain.setValueAtTime(v * .35, t); g.gain.exponentialRampToValueAtTime(.0005, t + .03); s.connect(g); g.connect(mzO());
+}
 /* ---------- drums ---------- */
 function nz(t, dur, v, type, freq, q = .7, o = {}) {
   const a = AU.ctx, s = a.createBufferSource(); s.buffer = AU.noise; s.loop = true;
@@ -8229,13 +8242,13 @@ const FLR = [
       if (pb >= 8 && m) gtr(m[0] - 12, t, m[1] * E * .97, .12, { lead: 1 });
       if (e === 6 || e === 14) ka(t, .06);
     } },
-  { // The Back Room: smoky swing, heavy on the sax. On a streak: a sax solo
-    name: 'The Back Room', sub: 'Upright bass, brushes and a lot of saxophone. Sax solo on a streak', gain: 2.1, sw8: .62,
+  { // The Back Room: smoky swing, heavy on the sax, finger snaps on two and four. On a streak: a sax solo over a bright horn section
+    name: 'The Back Room', sub: 'Upright bass, brushes, finger snaps and a lot of saxophone. Sax solo and bright horns on a streak', gain: 2.1, sw8: .62,
     lo(t, e, pb, lv, E) {
       loBase(t, e, pb, lv, E, { kit: 'none', bass: 0 });
       const ch = TCH[pb % 8];
       if (e % 4 === 0 || e === 6 || e === 14) ride(t, e % 4 === 0 ? .02 : .014);
-      if (e === 4 || e === 12) { hat(t, .02); brush(t, .05); }
+      if (e === 4 || e === 12) { hat(t, .02); brush(t, .05); snap(t + .006, .042); }
       if (e === 0 || e === 8) kick(t, .18, { duck: .15 });
       // a relaxed two-feel: the root on one, a step toward the next chord on three, sitting just behind the beat
       if (e === 0) dbass(ch.r, t + .012, .55, E * 7.4); if (e === 8) { const nx = nxR(pb); dbass(ch.r + 7, t + .012, .48, E * 7.4); }
@@ -8251,7 +8264,11 @@ const FLR = [
       if (e === 0 || e === 8) kick(t, .6, { duck: .2 });
       if (pb % 4 === 3 && e >= 12) tom(t, 200 - (e - 12) * 28, .15);
       if (e === 0 && (pb === 0 || pb === 8)) crash(t, .07);
-      if (e === 6 || e === 14) ch.t.forEach(n => brass(n - 12, t, E * 1.4, .03));
+      // the horns: a fanfare hit on the downbeat, stabs on the off-beats, a quick answer in thirds when the sax takes a breath
+      if (e === 0 && pb % 2 === 0) ch.t.forEach(n => hoennHorn(n, t, E * 3, .031));
+      if (e === 6 || e === 14) ch.t.forEach(n => hoennHorn(n, t, E * 1.1, .026));
+      { const ld = pb < 4 ? MEL[pb][e] : SOLO[pb][e];
+        if (pb % 2 === 1 && (e === 10 || e === 12) && !ld) { const r = ch.t[(e - 10) / 2 + 1] + 12; hoennHorn(r, t, E * 1.6, .036); hoennHorn(third(r), t + .004, E * 1.6, .026); } }
       if (e === 0 && pb % 2 === 0) ch.v.forEach(m => ep(m, t, E * 2, .03));
       if (pb < 4) { const m = MEL[pb][e]; if (m) sax(m[0] - 12, t, m[1] * E * .95, .14); }
       else { const n = SOLO[pb][e]; if (n) { sax(n[0], t, n[1] * E * .95, .145); if (n[2]) sax(n[0] + 1, t + E * .5, n[1] * E * .4, .05); } }
@@ -8571,7 +8588,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.78.0';
+const GAMBA_VERSION = '0.79.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
