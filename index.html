@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.68.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.69.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -665,6 +665,13 @@ body:not(.land) #sheet .trackcv{max-width:max(105px, min(300px, calc((66dvh - 36
 .sus .bar::before{content:"";position:absolute;left:0;right:0;top:-2px;bottom:-2px;pointer-events:none;z-index:2;opacity:.6;
   background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#d8c09a calc(10% - 1px) 10%) top/100% 2px no-repeat,
              repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#d8c09a calc(10% - 1px) 10%) bottom/100% 2px no-repeat}
+.ctag{position:fixed;z-index:40;pointer-events:none;max-width:min(92vw,420px);padding:5px 10px;font-size:16px;line-height:1.25;
+  color:#f1e2c4;background:#1a0e0acc;border:2px solid #4a2a20;border-left-width:6px;box-shadow:0 2px 0 #0008}
+.ctag b{color:#fff3d6}
+.ctag.g{border-left-color:#5ad06a}
+.ctag.y{border-left-color:#e8c34a}
+.ctag.r{border-left-color:#e2453a;background:#3a0e0acc;animation:sushot 1s ease-in-out infinite}
+.ctag.r b{color:#ffb0a0}
 </style>
 </head>
 <body>
@@ -8495,7 +8502,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.68.0';
+const GAMBA_VERSION = '0.69.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9222,6 +9229,73 @@ PAIRS.push(
     return r;
   };
 }
+
+/* ---------- the price tag: what a cheat would cost in heat right now ----------
+   Runs the same numbers as cheatHeat (cheats used this floor, the camera, suits nearby, the payout, the floor, your mods)
+   so a cheater can do the math against the graduated bar before committing. It floats just outside the table panel. */
+const CHEAT_AT = { rl: ['magnet', 'cousin'], bj: ['deck', 'ace', 'ear'], th: ['deck', 'ear'], tp: ['ear'], sd: ['ace'],
+  cr: ['dice'], ou: ['dice'], ch: ['dice'], slot: ['clip', 'key', 'printer'], hr: ['tonic'], ca: ['weighted'],
+  dig: ['brush', 'radar'], met: ['almanac'], ld: ['spyglass'], pa: ['pinbend'], sh: ['string'] };
+const CHEAT_SHOCK = { cousin: { mult: .35, cam: false }, deck: { shock: 2, mult: .5, info: true }, ace: { shock: 6 }, ear: { shock: 4, info: true, nearOnly: true },
+  dice: { shock: 5 }, clip: { shock: 5 }, key: { shock: 12 }, tonic: { shock: 6, odds: 4 }, weighted: { shock: 3 }, brush: { shock: 4 }, radar: { shock: 4 },
+  almanac: { shock: 4 }, spyglass: { shock: 4, info: true }, pinbend: { shock: 3 }, string: { shock: 8 } };
+const ARMED_KEY = { 'magnet ball': 'magnet', cousin: 'cousin', 'marked deck': 'deck', earpiece: 'ear', paperclip: 'clip', 'jackpot key': 'key', 'loaded dice': 'dice', tonic: 'tonic', 'sleeve ace': 'ace' };
+function tagCheat() {
+  const a = typeof armedCheat === 'function' ? armedCheat() : null;
+  if (a && ARMED_KEY[a] && S.items[ARMED_KEY[a]] > 0) return ARMED_KEY[a];
+  return (CHEAT_AT[mode] || []).find(k => S.items[k] > 0) || null;
+}
+function tagStake() {
+  try {
+    if (mode === 'rl') return sumBets(); if (mode === 'bj') return bj.bet || 0; if (mode === 'cr') return crSum(); if (mode === 'hr') return hrSum();
+    if (mode === 'slot') return slot.bet || 0; if (GAMES[mode] && GAMES[mode].staked) return GAMES[mode].staked() || 0;
+  } catch (_) {}
+  return 0;
+}
+function heatPreview(k) {
+  if (k === 'printer') return 60;
+  const c = CHEAT_SHOCK[k] || {}, w = watchers(mode) || { cam: false, near: 0 };
+  let shock = c.shock || 2, profit = 0;
+  if (mode === 'rl' && (k === 'magnet' || k === 'cousin')) {
+    for (const b of Object.keys(rl.bets)) shock = Math.max(shock, b[0] === 'n' ? 8 : b[0] === 'd' ? 5 : 2);
+    let best = 0; for (let i = 0; i <= 36; i++) best = Math.max(best, payout(i)); profit = best - sumBets();
+  } else if (!c.info) profit = tagStake() * (c.odds || 1);
+  const E = typeof evNow === 'function' ? evNow() : null;
+  let near = w.near; if (E && E.noNear) near = 0; if (S.twinT > 0) near = 0;
+  if (c.nearOnly && !near) return 0;
+  const p = Math.max(0, profit), pn = p * 400 / Math.max(400, GOAL);
+  let h = 4 + Math.min(S.cheats || 0, 6) * 2.5 + shock * .8 + (pn <= 400 ? pn / 22 : 18 + (pn - 400) / 10);
+  if (w.cam && c.cam !== false && !hasA('camshy')) h *= 1.5;
+  if (near) h += near * (w.revealed ? 28 : 18) * (S.items.shades > 0 ? .6 : 1);
+  h *= (c.mult || 1) * heatFloor();
+  if (E) h *= (E.heat || 1) * (E.nearX && near ? E.nearX : 1);
+  if (S.ev && S.ev.k === 'sweep') h *= 1.5;
+  if (S.hoodT > 0) h *= .7;
+  if (pairOn('Inside Man') && S.insideF !== FLOOR) h = 0;
+  return Math.max(1, Math.round(Math.max(1, Math.round(h)) * suspMul()));
+}
+let ctagEl = null;
+function ctagUpdate() {
+  const on = S && phase === 'play' && mode && TABLES[mode] && !sheet.hidden && CHEAT_AT[mode];
+  const k = on ? tagCheat() : null;
+  if (!k) { if (ctagEl) ctagEl.hidden = true; return; }
+  if (!ctagEl) { ctagEl = document.createElement('div'); ctagEl.id = 'ctag'; ctagEl.className = 'ctag'; document.body.appendChild(ctagEl); }
+  const h = heatPreview(k), w = watchers(mode) || {}, T = S.items.lanyard > 0 ? 65 : 50, to = Math.min(100, Math.round(S.susp + h));
+  const nm = ITEMS[k].name, watched = (w.cam && !hasA('camshy') && k !== 'cousin') || w.near;
+  let txt, cls;
+  if (h === 0) { txt = `<b>${nm}</b> now: no heat`; cls = 'g'; }
+  else {
+    const end = to >= 100 ? ' · <b>caught</b>' : (carryingAny() && S.susp < T && to >= T) ? ' · <b>search</b>' : '';
+    txt = `<b>${nm}</b> now: +${h} heat → ${to}%${end}`; cls = end ? 'r' : watched ? 'y' : 'g';
+  }
+  if (ctagEl.innerHTML !== txt) ctagEl.innerHTML = txt;
+  ctagEl.className = 'ctag ' + cls; ctagEl.hidden = false;
+  // float just outside the panel: above it on phones, to its left on a wide screen
+  const r = sheet.getBoundingClientRect(), land = document.body.classList.contains('land');
+  if (land) { ctagEl.style.left = Math.max(6, r.left - ctagEl.offsetWidth - 10) + 'px'; ctagEl.style.top = (r.top + 8) + 'px'; }
+  else { ctagEl.style.left = Math.max(6, r.left + 8) + 'px'; ctagEl.style.top = Math.max(4, r.top - ctagEl.offsetHeight - 6) + 'px'; }
+}
+setInterval(() => { try { ctagUpdate(); } catch (_) {} }, 200);
 
 /* ---------- boot ---------- */
 function start(saved) {
