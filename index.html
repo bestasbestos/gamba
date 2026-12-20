@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.71.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.72.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -687,6 +687,26 @@ body:not(.land) #hud .row .sus .srow{flex:1;min-width:0}
 @keyframes snDn{0%{transform:scale(1.3);color:#9af0a8}100%{transform:scale(1)}}
 #srchbar{max-width:100%}
 #susspay{font-style:normal;font-size:15px;color:#ff7ad0;white-space:nowrap;text-shadow:0 2px 0 #0009}
+#jxpanel{position:fixed;inset:0;z-index:60;background:#0a0604cc;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:16px 10px 30px}
+#jxpanel[hidden]{display:none}
+.jxbox{position:relative;width:min(560px,100%);background:var(--panel);border:3px solid var(--jxk,#3cc85a);box-shadow:0 0 0 3px var(--jxkd,#0b3a16),0 10px 40px #000a;padding:14px 14px 16px;color:#f1e2c4}
+.jxtop{display:flex;align-items:center;gap:12px;margin:6px 0 8px}
+.jxtop h2{margin:0;font-size:24px;color:#8af09a}
+.jxtop small{color:#c9b08a;font-size:15px}
+.jxface{width:52px;height:44px;flex:none;background:var(--jxh) center/contain no-repeat;image-rendering:pixelated;border:2px solid var(--jxkd,#0b3a16)}
+.jxsum{font-size:16px;line-height:1.4;margin:0 0 10px;padding:8px 10px;background:#0f2a14;border-left:5px solid #5ad06a}
+.jxsum b{color:#bff5c4}
+.jxm{border:2px solid #4a2a20;background:#1c100c;padding:8px 10px;margin:0 0 8px}
+.jxm.on{border-color:#ffd25a;background:#2a1c0a}
+.jxm.off{opacity:.55}
+.jxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.jxh b{font-size:18px;color:#fff3d6}
+.jxtg{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#c9b08a}
+.jxm p{margin:4px 0 0;font-size:15px;line-height:1.35;color:#d9c7a4}
+.jxm p.jxf{color:#c9b08a}
+.jxf b.pos{color:#8af09a}.jxf b.neg{color:#ff8a7a}
+.jxlab{display:block;margin:12px 0 6px;color:#ffd25a;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.jxbox button[data-jx]{width:100%;margin-top:6px}
 </style>
 </head>
 <body>
@@ -7526,7 +7546,7 @@ const LUCKMODE = 'odds';   // 'odds': a lucky loss becomes a win of your bet · 
       if (d.net < 0 && phase === 'play' && Math.random() * 100 < dk.luck) {
         const back = -d.net;
         if (LUCKMODE === 'refund') { S.chips += back; d = { ...d, net: 0 }; toast(`Lucky break! The ${dk.name.toLowerCase()} kicks in: your ${back} chips come back.`, 'good'); }
-        else { S.chips += back * 2; d = { ...d, net: back, lucky: true }; toast(`Lucky! That loss turns into a win: +${back}.`, 'good'); }
+        else { S.chips += back * 2; d = { ...d, net: back, lucky: true }; toast(`Lucky! That loss turns into a win: +${back}.`, 'good'); mfx('luck', { chips: back * 2, uses: 1 }); }
         sfx('coin');
         FX.pops?.push({ x: player.x, y: player.y - 34, s: 'LUCKY', c: '#8af09a', t: .25, sc: 1 });
       }
@@ -8517,7 +8537,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.71.0';
+const GAMBA_VERSION = '0.72.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -8647,16 +8667,16 @@ function suspMul() { return (hasA('ghost') && !carryingAny() ? .7 : 1) * (H(5) ?
     if (!S || !d) return _roundFxAC.apply(this, arguments);
     const comboOn = (S.streak || 0) >= comboMin(), p = () => (typeof fxPos === 'function' ? fxPos() : player);
     if (d.net < 0 && comboOn && hasA('insured')) {
-      const back = Math.round(-d.net / 2); S.chips += back; d = Object.assign({}, d, { net: d.net + back || -1 });
+      const back = Math.round(-d.net / 2); S.chips += back; mfx('insured', { chips: back }); d = Object.assign({}, d, { net: d.net + back || -1 });
       const q = p(); popText(q.x, q.y - 12, 'INSURED +' + back, '#8ad0ff'); modFire('insured');
     }
     if (d.net > 0) {
       let add = 0;
-      if (hasA('courage') && S.drink && S.drink.left > 0) { add += d.net * .25; modFire('courage'); }
-      if (hasA('clean') && cleanNow()) { add += d.net * .2; modFire('clean'); }
+      if (hasA('courage') && S.drink && S.drink.left > 0) { add += d.net * .25; modFire('courage'); mfx('courage', { chips: Math.round(d.net * .25) }); }
+      if (hasA('clean') && cleanNow()) { add += d.net * .2; modFire('clean'); mfx('clean', { chips: Math.round(d.net * .2) }); }
       add = Math.round(add);
       if (add) { S.chips = Math.max(0, S.chips + add); d = Object.assign({}, d, { net: Math.max(1, d.net + add) }); }
-      if (hasA('roller') && d.net >= FL().big) { S.bonus = (S.bonus || 0) + 3; modFire('roller'); const q = p(); popText(q.x, q.y - 12, '+3% ELEVATOR', '#ffd25a'); }
+      if (hasA('roller') && d.net >= FL().big) { S.bonus = (S.bonus || 0) + 3; modFire('roller'); mfx('roller', { bonus: 3 }); const q = p(); popText(q.x, q.y - 12, '+3% ELEVATOR', '#ffd25a'); }
     }
     return _roundFxAC.call(this, d);
   };
@@ -8664,8 +8684,8 @@ function suspMul() { return (hasA('ghost') && !carryingAny() ? .7 : 1) * (H(5) ?
   orderDrink = function (i) {
     const before = S.drink, r = _orderDrinkAC.apply(this, arguments);
     if (S.drink && S.drink !== before) {
-      if (hasA('regular')) { S.drink.left *= 2; S.drink.rounds *= 2; modFire('regular'); }
-      if (pairOn('Open Tab')) S.drink.luck = Math.min(70, S.drink.luck + 10);
+      if (hasA('regular')) { mfx('regular', { rounds: S.drink.left }); S.drink.left *= 2; S.drink.rounds *= 2; modFire('regular'); }
+      if (pairOn('Open Tab')) { S.drink.luck = Math.min(70, S.drink.luck + 10); mfx('Open Tab', { luck: 10 }); }
       if (mode === 'bar') renderSheet();
     }
     return r;
@@ -8997,6 +9017,7 @@ function jxIcons() {
   const k = document.querySelector('.jxpor');
   const tell = e => {
     e.stopPropagation(); audioInit(); JX.hopT = .6;
+    if (typeof jxPanel === 'function' && phase === 'play') return jxPanel();
     const a = (S && S.angles) || [];
     const dk = luckOn() ? drink() : null, lk = dk ? ` Clover: +${dk.luck}% luck from your ${dk.name.toLowerCase()}, ${dk.left} round${dk.left === 1 ? '' : 's'} left.` : '';
     jtoast((a.length ? `My mods: ${a.map(m => `${ANGLES[m].n} (${ANGLES[m].d.replace(/\.$/, '')})`).join('. ')}.` : 'No mods yet. Every floor, you get to plug one into me.') + lk);
@@ -9032,9 +9053,9 @@ function modFire(k) {
 {
   // the combo mod fires when a combo starts a win early; the camera mod reminds you once a floor
   const _roundFxAG = roundFx;
-  roundFx = function (d) { const r = _roundFxAG.apply(this, arguments); if (S && d && d.net > 0 && hasA('hothand') && S.streak === 2) modFire('hothand'); return r; };
+  roundFx = function (d) { const r = _roundFxAG.apply(this, arguments); if (S && d && d.net > 0 && hasA('hothand') && S.streak === 2) { modFire('hothand'); mfx('hothand', { uses: 1 }); } return r; };
   const _addSuspAG = addSusp;
-  addSusp = function (n) { if (S && n > 0 && hasA('ghost') && !carryingAny()) modFire('ghost'); return _addSuspAG.apply(this, arguments); };
+  addSusp = function (n) { if (S && n > 0 && hasA('ghost') && !carryingAny()) { modFire('ghost'); mfx('ghost', { susp: n * .3 * (H(5) ? 1.15 : 1) }); } return _addSuspAG.apply(this, arguments); };
   const _enterFloorAG = enterFloor;
   enterFloor = function (f) { const r = _enterFloorAG.apply(this, arguments); jxIcons(); if (S && hasA('coldread')) setTimeout(() => { if (S && phase === 'play') modFire('coldread'); }, 7000); return r; };
   const _floorClearedAG = floorCleared;
@@ -9188,48 +9209,52 @@ PAIRS.push(
     if (S && phase === 'play' && (S.streak || 0) > st0 && S.streak >= comboMin()) {
       const q = typeof fxPos === 'function' ? fxPos() : player;
       if (hasA('onaroll') && S.budT) {
-        if (mode === 'slot') { S.roll = (S.roll || 0) + 1; popText(q.x, q.y - 22, '+1 PULL', '#9ad8ff'); }
-        else { S.bud++; popText(q.x, q.y - 22, '+1 BET', '#9ad8ff'); }
+        if (mode === 'slot') { S.roll = (S.roll || 0) + 1; popText(q.x, q.y - 22, '+1 PULL', '#9ad8ff'); mfx('onaroll', { pulls: 1 }); }
+        else { S.bud++; popText(q.x, q.y - 22, '+1 BET', '#9ad8ff'); mfx('onaroll', { bets: 1 }); }
         budHud(); modFire('onaroll');
       }
-      if (pairOn('Jet Set')) { S.bonus = (S.bonus || 0) + 1; popText(q.x, q.y - 34, '+1% ELEVATOR', '#ffd25a'); }
+      if (pairOn('Jet Set')) { S.bonus = (S.bonus || 0) + 1; mfx('Jet Set', { bonus: 1 }); popText(q.x, q.y - 34, '+1% ELEVATOR', '#ffd25a'); }
     }
     return r;
   };
   // Frequent Flyer: once per floor
   const _floorClearedAN = floorCleared;
   floorCleared = function () {
-    if (S && hasA('flyer') && S.flyerF !== FLOOR) { S.flyerF = FLOOR; S.bonus = (S.bonus || 0) + 5; modFire('flyer'); setTimeout(() => toast('Frequent flyer. +5% elevator bonus.', 'good'), 500); }
+    if (S && hasA('flyer') && S.flyerF !== FLOOR) { S.flyerF = FLOOR; S.bonus = (S.bonus || 0) + 5; modFire('flyer'); mfx('flyer', { bonus: 5 }); setTimeout(() => toast('Frequent flyer. +5% elevator bonus.', 'good'), 500); }
     return _floorClearedAN.apply(this, arguments);
   };
   // Two for One: a spare use of every cheat you buy (not legal items, not passives)
   const _objEvAN = objEv;
   objEv = function (t, d) {
-    if (t === 'buy' && d && S && hasA('twofor')) { const I = ITEMS[d.k]; if (I && !I.legal && !I.pass) { S.items[d.k] += 1; modFire('twofor'); setTimeout(() => toast('Two for one. He throws in a spare.', 'good'), 400); } }
+    if (t === 'buy' && d && S && hasA('twofor')) { const I = ITEMS[d.k]; if (I && !I.legal && !I.pass) { S.items[d.k] += 1; modFire('twofor'); mfx('twofor', { spares: 1 }); setTimeout(() => toast('Two for one. He throws in a spare.', 'good'), 400); } }
     return _objEvAN.apply(this, arguments);
   };
   // Camera Shy drops the camera's 1.5x; Inside Man silences one cheat a floor
   const _cheatHeatAN = cheatHeat;
   cheatHeat = function (w, o) {
     o = Object.assign({}, o);
-    if (S && hasA('camshy') && w && w.cam && !w.ignoreCam) { o.mult = (o.mult || 1) / 1.5; modFire('camshy'); }
-    if (S && pairOn('Inside Man') && S.insideF !== FLOOR) { S.insideF = FLOOR; o.mult = 0; setTimeout(() => jtoast('Inside man. That one never happened.', 'good'), 300); }
-    return _cheatHeatAN.call(this, w, o);
+    let shy = false, inside = false;
+    if (S && hasA('camshy') && w && w.cam && !w.ignoreCam) { o.mult = (o.mult || 1) / 1.5; modFire('camshy'); shy = true; }
+    if (S && pairOn('Inside Man') && S.insideF !== FLOOR) { S.insideF = FLOOR; o.mult = 0; inside = true; setTimeout(() => jtoast('Inside man. That one never happened.', 'good'), 300); }
+    const s0 = S ? S.susp : 0, r = _cheatHeatAN.call(this, w, o);
+    if (S && shy && !inside) mfx('camshy', { susp: Math.max(0, S.susp - s0) * .5 });   // the camera's 1.5x it skipped
+    if (S && inside) mfx('Inside Man', { uses: 1 });
+    return r;
   };
   // Iron Liver: every drink on the menu loses its side effect
   const _drinkStatsAN = drinkStats;
   drinkStats = function () { const st = _drinkStatsAN.apply(this, arguments); if (st && hasA('liver')) st.bad = 'none'; return st; };
   const _orderDrinkAN = orderDrink;
-  orderDrink = function () { const before = S && S.drink, r = _orderDrinkAN.apply(this, arguments); if (S && S.drink && S.drink !== before && hasA('liver')) modFire('liver'); return r; };
+  orderDrink = function (i) { const before = S && S.drink, r = _orderDrinkAN.apply(this, arguments); if (S && S.drink && S.drink !== before && hasA('liver')) { modFire('liver'); const raw = BARS[FLOOR] && BARS[FLOOR].d[i]; if (raw && raw[7] !== 'none') mfx('liver', { uses: 1 }); } return r; };
   // Big Tipper doubles a tip's cool-off; House Favorite adds luck to your drink
   const _tipAN = tip;
   tip = function () {
     const b = S ? S.susp : 0, c = S ? S.chips : 0, r = _tipAN.apply(this, arguments);
     if (S && S.chips < c) {
       const drop = b - S.susp;
-      if (hasA('tipper') && drop > 0) { addSusp(-drop); modFire('tipper'); }
+      if (hasA('tipper') && drop > 0) { addSusp(-drop); modFire('tipper'); mfx('tipper', { susp: drop }); }
       const dk = drink();
-      if (pairOn('House Favorite') && dk) { dk.luck = Math.min(70, dk.luck + 5); toast(`House favorite. +5% luck on your ${dk.name.toLowerCase()}.`, 'good'); }
+      if (pairOn('House Favorite') && dk) { dk.luck = Math.min(70, dk.luck + 5); mfx('House Favorite', { luck: 5 }); toast(`House favorite. +5% luck on your ${dk.name.toLowerCase()}.`, 'good'); }
     }
     return r;
   };
@@ -9240,7 +9265,7 @@ PAIRS.push(
   roundFx = function (d) {
     const bold = S && d && d.net > 0 && d.net >= Math.max(1, S.chips - d.net) * .25;
     const r = _roundFxAO.apply(this, arguments);
-    if (bold && phase === 'play' && pairOn('Choir Boy') && cleanNow()) { const x = Math.round(d.net * .2); if (x > 0) { S.chips += x; hud(); modFire('clean'); } }
+    if (bold && phase === 'play' && pairOn('Choir Boy') && cleanNow()) { const x = Math.round(d.net * .2); if (x > 0) { S.chips += x; hud(); modFire('clean'); mfx('Choir Boy', { chips: x }); } }
     return r;
   };
 }
@@ -9359,14 +9384,14 @@ PAIRS.push(['adren', 'poker', 'Sussy Baka', 'The higher your suspicion, the more
     if (S && d && d.net && phase === 'play' && (S.streak || 0) > st0) {   // a win (lucky wins too)
       const won = Math.abs(d.net), q = typeof fxPos === 'function' ? fxPos() : player;
       let add = 0;
-      if (hasA('adren') && carryingAny()) { add += won * .15; modFire('adren'); }
-      if (pairOn('Sussy Baka') && s0 >= 1) { const x = won * s0 / 100; add += x; popText(q.x, q.y - 46, `SUS +${Math.round(s0)}%`, '#ff7ad0', s0 >= 60); }
+      if (hasA('adren') && carryingAny()) { add += won * .15; modFire('adren'); mfx('adren', { chips: Math.round(won * .15) }); }
+      if (pairOn('Sussy Baka') && s0 >= 1) { const x = won * s0 / 100; add += x; mfx('Sussy Baka', { chips: Math.round(x) }); popText(q.x, q.y - 46, `SUS +${Math.round(s0)}%`, '#ff7ad0', s0 >= 60); }
       add = Math.round(add); if (add > 0) { S.chips += add; hud(); }
     }
     return r;
   };
   const _srchStartAQ = srchStart;
-  srchStart = function () { const r = _srchStartAQ.apply(this, arguments); if (S && hasA('poker')) { SRCH.end += 3; modFire('poker'); } return r; };
+  srchStart = function () { const r = _srchStartAQ.apply(this, arguments); if (S && hasA('poker')) { SRCH.end += 3; modFire('poker'); mfx('poker', { secs: 3 }); } return r; };
   // with Sussy Baka on, the payout bonus rides next to the suspicion number
   const _hudAQ = hud;
   hud = function () {
@@ -9377,6 +9402,90 @@ PAIRS.push(['adren', 'poker', 'Sussy Baka', 'The higher your suspicion, the more
     if (on && !t) { t = document.createElement('i'); t.id = 'susspay'; n.insertAdjacentElement('afterend', t); }
     if (t) { t.hidden = !on; if (on) { const s = `+${Math.round(S.susp)}% pay`; if (t.textContent !== s) t.textContent = s; } }
     return r;
+  };
+}
+
+/* ---------- Jeremiah's mods panel: tap him to see what every mod has actually done for you this run ---------- */
+function mfx(k, o) { if (!S) return; const m = (S.modfx = S.modfx || {}), e = (m[k] = m[k] || {}); for (const f in o) e[f] = (e[f] || 0) + (+o[f] || 0); }
+{
+  // the few effects measured from outside: shop savings, Sticky Fingers' heat, Heater's extra combo
+  const _objEvAR = objEv;
+  objEv = function (t, d) {
+    if (t === 'buy' && d && S && ITEMS[d.k]) {
+      const base = ITEMS[d.k].price * PRICEM[FLOOR] * (S.items.coupon > 0 ? .75 : 1) * (H(3) ? 1.25 : 1);
+      if (hasA('fingers')) mfx('fingers', { chips: Math.round(base * .3), heat: 6 });
+      if (pairOn('Blind Spot')) mfx('Blind Spot', { chips: Math.round(base * .7 * .2) });
+    }
+    return _objEvAR.apply(this, arguments);
+  };
+  const _roundFxAR = roundFx;
+  roundFx = function (d) {
+    const st0 = S ? S.streak || 0 : 0, r = _roundFxAR.apply(this, arguments);
+    if (S && d && d.net && pairOn('Heater') && (S.streak || 0) > st0 && S.streak >= comboMin()) {
+      const m = comboMult(); if (m > 2.5) mfx('Heater', { chips: Math.round(Math.abs(d.net) * (m - 2.5)) });
+      const e = S.modfx.Heater = S.modfx.Heater || {}; e.best = Math.max(e.best || 0, m);
+    }
+    return r;
+  };
+}
+const n0 = v => Math.round(v).toLocaleString('en-US');
+const FXF = [
+  ['chips', v => `<b class="pos">+${n0(v)} chips</b>`], ['susp', v => `<b class="pos">${n0(v)} suspicion saved</b>`], ['bets', v => `<b class="pos">${v} bet${v === 1 ? '' : 's'} back</b>`],
+  ['pulls', v => `${v} pull${v === 1 ? '' : 's'} back`], ['bonus', v => `<b class="pos">+${v}% elevator bonus</b>`], ['rounds', v => `+${v} drink rounds`], ['luck', v => `+${v}% luck added`],
+  ['spares', v => `${v} spare cheat${v === 1 ? '' : 's'}`], ['secs', v => `+${v}s on searches`], ['heat', v => `<b class="neg">+${n0(v)} suspicion it cost</b>`], ['uses', v => `kicked in ${v} time${v === 1 ? '' : 's'}`],
+];
+// mods whose effect is always on, so there's nothing to count
+const FXSTATIC = {
+  coldread: () => 'Always on: the camera sweeps 30% slower.',
+  allin: () => `Always on: this floor's goal is ${n0(GOAL)}, and cash-out rates are 20% higher.`,
+  Whale: () => 'Always on: cash-out rates go up another 25%.',
+};
+function fxLine(k) {
+  const e = (S.modfx || {})[k] || {}, parts = FXF.filter(([f]) => e[f] > 0 && !(f === 'uses' && Object.keys(e).some(g => g !== 'uses' && g !== 'best' && e[g] > 0))).map(([f, fn]) => fn(Math.round(e[f])));
+  if (k === 'Heater' && e.best) parts.push(`best combo ${e.best.toFixed(1)}×`);
+  if (parts.length) return parts.join(' · ');
+  return FXSTATIC[k] ? FXSTATIC[k]() : '<i>Hasn\'t kicked in yet this run.</i>';
+}
+const STYLEC = { Cheats: '#ff7a5a', Camera: '#c08aff', Combo: '#ffb43a', Stealth: '#7ad0ff', Bar: '#ff8ad0', Elevator: '#ffd25a' };
+function jxPanelHTML() {
+  const A = S.angles || [], fx = S.modfx || {};
+  const tot = { chips: 0, susp: 0, bets: 0, bonus: 0 };
+  for (const k in fx) for (const f in tot) tot[f] += fx[k][f] || 0;
+  const sum = [tot.chips && `+${n0(tot.chips)} chips`, tot.susp && `${n0(tot.susp)} suspicion saved`, tot.bets && `${tot.bets} bets back`, tot.bonus && `+${tot.bonus}% elevator bonus`].filter(Boolean);
+  const best = Object.keys(fx).filter(k => k !== 'luck' && (fx[k].chips || 0) > 0).sort((a, b) => fx[b].chips - fx[a].chips)[0];
+  const bestName = best ? (ANGLES[best] ? ANGLES[best].n : best) : '';
+  const card = k => { const a = ANGLES[k]; return `<div class="jxm"><div class="jxh"><b>${a.n}</b><span class="jxtg" style="color:${STYLEC[a.t] || '#ccc'}">${a.t}</span></div><p>${a.d}</p><p class="jxf">${fxLine(k)}</p></div>`; };
+  const combos = PAIRS.filter(p => hasA(p[0]) || hasA(p[1])).map(p => {
+    if (pairOn(p[2])) return `<div class="jxm on"><div class="jxh"><b>★ ${p[2]}</b><span class="jxtg">combo</span></div><p>${p[3]}</p><p class="jxf">${fxLine(p[2])}</p></div>`;
+    const miss = hasA(p[0]) ? p[1] : p[0];
+    return `<div class="jxm off"><div class="jxh"><b>${p[2]}</b><span class="jxtg">needs ${ANGLES[miss].n}</span></div><p>${p[3]}</p></div>`;
+  }).join('');
+  const dk = drink(), lk = fx.luck || {};
+  const luck = (dk || lk.uses) ? `<div class="jxm"><div class="jxh"><b>☘ Clover</b><span class="jxtg" style="color:#8af09a">luck</span></div><p>${dk ? `${dk.name}: +${dk.luck}% luck, ${dk.left} round${dk.left === 1 ? '' : 's'} left.` : 'No drink working right now.'}</p><p class="jxf">${lk.uses ? `<b class="pos">${lk.uses} lucky win${lk.uses === 1 ? '' : 's'} · +${n0(lk.chips || 0)} chips</b>` : '<i>No lucky wins yet this run.</i>'}</p></div>` : '';
+  return `<div class="jxbox"><div class="zig"></div>
+    <div class="jxtop"><span class="jxface"></span><div><h2>Jeremiah's mods</h2><small>Floor ${FLOOR + 1} · ${A.length} mod${A.length === 1 ? '' : 's'} plugged in</small></div></div>
+    ${A.length ? `<p class="jxsum">${sum.length ? `This run: <b>${sum.join(' · ')}</b>` : 'Nothing has kicked in yet this run.'}${best ? `<br>Doing the most: <b>${bestName}</b>` : ''}</p>` : '<p class="jxsum">No mods yet. Every floor, you get to plug one into me.</p>'}
+    ${A.map(card).join('')}
+    ${combos ? `<small class="jxlab">Combos</small>${combos}` : ''}
+    ${luck}
+    <button class="pri" data-jx="close">Back to the floor</button></div>`;
+}
+function jxPanel() {
+  let el = document.getElementById('jxpanel');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'jxpanel'; el.hidden = true; document.body.appendChild(el);
+    el.addEventListener('click', e => { if (e.target === el || (e.target.closest && e.target.closest('[data-jx="close"]'))) jxClose(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !el.hidden) jxClose(); });
+  }
+  el.innerHTML = jxPanelHTML(); el.hidden = false; el.scrollTop = 0; phase = 'jx'; sfx('click');
+}
+function jxClose() { const el = document.getElementById('jxpanel'); if (el) el.hidden = true; if (phase === 'jx') phase = 'play'; }
+{
+  // a true pause while the panel is open: no clock, no camera, no timers. The last frame stays on screen under it
+  const _loopAR = loop;
+  loop = function (now) {
+    if (phase === 'jx') { lastT = now; requestAnimationFrame(loop); return; }
+    return _loopAR.apply(this, arguments);
   };
 }
 
