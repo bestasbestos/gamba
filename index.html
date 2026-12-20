@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.79.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.80.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -8012,6 +8012,22 @@ function third(m) { const pc = ((m % 12) + 12) % 12; let i = C_MAJ.indexOf(pc); 
 // sax solo: a seeded improviser so every pass of the solo is the same "take"
 function mzRng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const SOLO_R = [[[0, 3], [3, 1], [4, 2], [6, 2], [8, 4], [12, 2], [14, 2]], [[0, 2], [2, 2], [4, 1], [5, 1], [6, 2], [10, 2], [12, 4]], [[0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [6, 2], [8, 1], [9, 1], [10, 2], [12, 4]], [[0, 6], [6, 2], [8, 2], [10, 2], [12, 2], [14, 2]], [[2, 2], [4, 2], [6, 1], [7, 1], [8, 4], [12, 1], [13, 1], [14, 2]]];
+const SOLO2 = [];   // the Back Room's hot solo
+{
+  const RH = [[[0, 2], [2, 2], [4, 4], [10, 2], [12, 4]], [[0, 4], [6, 2], [8, 2], [10, 2], [12, 4]], [[2, 2], [4, 2], [6, 2], [8, 6]], [[0, 3], [3, 1], [4, 4], [12, 4]], [[0, 2], [4, 2], [6, 2], [8, 4]]];
+  for (let pb = 0; pb < 16; pb++) {
+    const R = mzRng(pb + 41), ch = TCH[pb % 8], tones = [...ch.v, ...ch.v.map(x => x + 12), ...ch.t].filter(x => x >= 62 && x <= 74), sc = [];
+    for (let m = 62; m <= 74; m++) if (C_MAJ.includes(m % 12) && !(pb % 8 === 7 && m % 12 === 11)) sc.push(m);
+    if (pb % 8 === 7) sc.push(70);
+    const rh = RH[pb % 4 === 3 ? 3 : Math.floor(R() * RH.length)], out = {}; let cur = tones[Math.floor(R() * tones.length)];
+    rh.forEach(([st, d]) => {
+      if (st % 4 === 0) cur = tones.reduce((b, x) => Math.abs(x - cur) < Math.abs(b - cur) ? x : b, tones[0]);
+      else { const k = sc.findIndex(x => x >= cur); cur = sc[Math.max(0, Math.min(sc.length - 1, (k < 0 ? sc.length - 1 : k) + (R() < .5 ? -1 : 1)))]; }
+      out[st] = [cur, d];
+    });
+    SOLO2.push(out);
+  }
+}
 const SOLO = [];
 for (let pb = 0; pb < 16; pb++) {
   const R = mzRng(pb + 3), ch = TCH[pb % 8], tones = [...ch.v, ...ch.v.map(x => x + 12)].filter(x => x >= 62 && x <= 82), sc = [];
@@ -8257,21 +8273,30 @@ const FLR = [
       if (m) { sax(m[0] - 12, t, m[1] * E * .95, .075); if (pb >= 8) sax(third(m[0] - 12), t + .01, m[1] * E * .93, .045); }
       else if (pb >= 8 && e === 12 && !MEL[pb][12] && pb % 2) sax(ch.v[3], t, E * 2, .04);
     },
-    hi(t, e, pb, E) {
+    hi(t, e, pb, E) {   // the band swings harder, not louder
       const ch = TCH[pb % 8];
-      if (e % 4 === 0 || e % 4 === 2) ride(t, e % 4 === 0 ? .03 : .022);
-      if (e === 4 || e === 12) { snareHi(t, .18); hat(t, .02); }
-      if (e === 0 || e === 8) kick(t, .6, { duck: .2 });
-      if (pb % 4 === 3 && e >= 12) tom(t, 200 - (e - 12) * 28, .15);
-      if (e === 0 && (pb === 0 || pb === 8)) crash(t, .07);
-      // the horns: a fanfare hit on the downbeat, stabs on the off-beats, a quick answer in thirds when the sax takes a breath
-      if (e === 0 && pb % 2 === 0) ch.t.forEach(n => hoennHorn(n, t, E * 3, .031));
-      if (e === 6 || e === 14) ch.t.forEach(n => hoennHorn(n, t, E * 1.1, .026));
-      { const ld = pb < 4 ? MEL[pb][e] : SOLO[pb][e];
-        if (pb % 2 === 1 && (e === 10 || e === 12) && !ld) { const r = ch.t[(e - 10) / 2 + 1] + 12; hoennHorn(r, t, E * 1.6, .036); hoennHorn(third(r), t + .004, E * 1.6, .026); } }
-      if (e === 0 && pb % 2 === 0) ch.v.forEach(m => ep(m, t, E * 2, .03));
-      if (pb < 4) { const m = MEL[pb][e]; if (m) sax(m[0] - 12, t, m[1] * E * .95, .14); }
-      else { const n = SOLO[pb][e]; if (n) { sax(n[0], t, n[1] * E * .95, .145); if (n[2]) sax(n[0] + 1, t + E * .5, n[1] * E * .4, .05); } }
+      // drums: the ride goes "ding, ding-da-ding", the hi-hat closes on two and four, the kick feathers every beat
+      if (e % 4 === 0 || e === 6 || e === 14) ride(t, e % 4 === 0 ? .028 : .02);
+      if (e === 4 || e === 12) hat(t, .024);
+      if (e % 4 === 0) kick(t, e === 0 && pb % 4 === 0 ? .3 : .15, { duck: .1 });
+      if (e === 12 && pb % 2) snareHi(t, .06);
+      if (pb % 8 === 7 && e >= 12) tom(t, 190 - (e - 12) * 24, .1);
+      if (e === 0 && pb % 8 === 0) crash(t, .05);
+      // the bass walks: root, third, fifth, then a half step into the next chord
+      if (e % 4 === 0) {
+        const th = ch.v.map(x => ((x - ch.r) % 12 + 12) % 12).find(i => i === 3 || i === 4) || 4;
+        let nx = nxR(pb); while (nx - (ch.r + 7) > 6) nx -= 12; while ((ch.r + 7) - nx > 6) nx += 12;
+        const walk = [ch.r, ch.r + th, ch.r + 7, nx + (nx > ch.r + 7 ? -1 : 1)];
+        dbass(walk[e >> 2], t + .01, e ? .46 : .54, E * 3.6);
+      }
+      // the piano comps a Charleston, quietly
+      if (e === 0 || e === 6) ch.v.forEach(m => ep(m, t, E * (e ? 1.5 : 2), .028));
+      // the horns: a fanfare to open each eight bars, and one punchy shout at the end of every other bar
+      if (e === 0 && pb % 8 === 0) ch.t.forEach(n => hoennHorn(n, t, E * 4, .026));
+      if (pb % 2 === 1 && (e === 8 || e === 11)) ch.t.forEach(n => hoennHorn(n, t, E * (e === 8 ? 2 : 3), .022));
+      // the sax: the tune for the first half, then a solo that stays in the sax's sweet spot, on the chord
+      if (pb < 8) { const m = MEL[pb][e]; if (m) sax(m[0] - 12, t, m[1] * E * .95, .125); }
+      else { const n = SOLO2[pb][e]; if (n) sax(n[0], t, n[1] * E * .93, .12); }
     } },
 ];
 const RM_CHANT = { 8: [[57, 'o', 0, 6], [55, 'a', 6, 2], [57, 'a', 8, 4], [52, 'o', 12, 4]], 10: [[55, 'a', 0, 4], [52, 'o', 4, 4], [59, 'e', 8, 8]], 12: [[57, 'o', 0, 4], [60, 'a', 4, 4], [62, 'a', 8, 4], [57, 'o', 12, 4]], 14: [[60, 'a', 0, 6], [55, 'o', 6, 2], [52, 'o', 8, 8]] };
@@ -8588,7 +8613,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.79.0';
+const GAMBA_VERSION = '0.80.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
