@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>(function(){var cur="0.88.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
+<script>(function(){var cur="0.89.0";function n(v){return v.split(".").map(Number)}function newer(a,b){a=n(a);b=n(b);for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=v.trim();if(!/^[0-9]+[.][0-9]+[.][0-9]+$/.test(v)||!newer(v,cur))return;var k="gamba-upd-"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}location.replace(location.pathname+"?v="+v)}).catch(function(){})})();</script>
 <meta name="claude:search" content="Gamba: a pixel-art casino roguelike you play on a phone, set in a tower of themed casinos on the Las Vegas Strip. Floor 1 is a worn Southwest casino and floor 2 is a castle-themed casino with horse racing and craps. Hold to walk around a worn-down Southwest-style casino floor, tap tables to play roulette, blackjack and slots, and buy cheats like a magnetic roulette ball, an ace for your sleeve or a bent paperclip for the slots from a shady dealer in the corner. Rotating objectives unlock better cheats. Cameras and plainclothes security in identical suits watch for cheating; get caught or go broke and the run ends.">
 <style>@font-face {
   font-family: 'Pixelify Sans';
@@ -8695,7 +8695,7 @@ async function mzRender(style, secs, plan, at) {
 
 
 /* ========== secAC: the shady guy moves to the bar, angles to pick every floor, Heat levels after a win ========== */
-const GAMBA_VERSION = '0.88.0';
+const GAMBA_VERSION = '0.89.0';
 
 /* ---------- the shady guy deals from the end of the bar, out in the open. If the camera sees a deal, you're done ---------- */
 const SHP = { x: 318, y: 517 };
@@ -9647,11 +9647,11 @@ function jxClose() { const el = document.getElementById('jxpanel'); if (el) el.h
   };
 }
 
-/* ---------- cheats can fail: the stronger the cheat, the likelier it backfires ----------
+/* ---------- cheats can fail (rarely: 10% at worst): the stronger the cheat, the likelier it backfires ----------
    A backfire turns the cheat against you (the ball finds your worst number, the dice roll what pays least, your horse
    pulls up, the key snaps on a near miss, the printer jams, the hustler palms the pea), so you lose the bet, and it
    draws a big +25 suspicion on the spot. The price tag shows the odds. Info and nudge cheats don't fail. */
-const FAILP = { printer: .35, key: .30, magnet: .25, dice: .20, tonic: .20, string: .15, cousin: .10 };
+const FAILP = { printer: .10, key: .09, magnet: .07, dice: .06, tonic: .06, string: .04, cousin: .03 };
 const BUSTLINE = {
   magnet: 'The magnet clacks against the rotor. The ball hops to your worst number.',
   cousin: 'The croupier\'s cousin loses his nerve and spins it honest. Badly.',
